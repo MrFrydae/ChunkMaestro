@@ -1,0 +1,1796 @@
+"""Public-boundary regressions. Embedded packet files are inert data only."""
+import copy
+import hashlib
+import json
+import random
+import socket
+import subprocess
+import unittest
+from unittest import mock
+
+try:
+    from . import h1_source_references as subject
+except ImportError:
+    import h1_source_references as subject
+
+SOURCE = (b'<Project xmlns="urn:fixture"><Choose><When Condition="\'$(Mode)\' == \'A\'"><PropertyGroup><P Co'
+ b'ndition="\'$(P)\' == \'\'">$(P)</P></PropertyGroup></When><Otherwise><PropertyGroup><P Condition'
+ b'="\'$(Mode)\' != \'A\'">second</P></PropertyGroup></Otherwise></Choose><Import Project="$([Opaqu'
+ b'e]::Call(\'$(P)\'))" Condition="Exists(\'x\')" /></Project>')
+LEDGER = (b'synthetic ledger assertion only: occurrence o1; alternatives c1,c2; completeness/provenance UNVE'
+ b'RIFIED')
+POSITIVE = (b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions":[{"placemen'
+ b't":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha25'
+ b'6":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93ceffce43","role":"CandidateCondition'
+ b'Reference","span":{"end":70,"start":54}}},{"placement":"SELF","syntax":{"classification":"UNEVAL'
+ b'UATED","owner_id":"c1","raw_sha256":"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f2640198'
+ b'9ca8f","role":"CandidateConditionReference","span":{"end":113,"start":101}}}],"declaration":{"co'
+ b'ntext_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+ b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"element_path":[0,0'
+ b',0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4f373b4387c532a117e6f266a'
+ b'9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"occurrence_id":"o1","rid":"synthetic-r'
+ b'id","source_id":"s1"},"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c'
+ b'1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"Candi'
+ b'dateTextReference","span":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end'
+ b'":251,"start":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+ b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca961d4","ro'
+ b'le":"CandidateConditionReference","span":{"end":202,"start":186}}}],"declaration":{"context_sha2'
+ b'56":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331'
+ b',"start":0},"id":"c2","kind":"CandidateDeclarationRef","location":{"element_path":[0,0,1,0,0],"n'
+ b'amespace":"urn:fixture","raw_element_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85'
+ b'b07ea23f218b7e","span":{"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","sour'
+ b'ce_id":"s1"},"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+ b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTextR'
+ b'eference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"buffer_id":"fixture/ledger'
+ b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6'
+ b'da91ac406585f0"},"authority":"NOT_GRANTED","declared_role":"source-set-ledger","kind":"Unverifie'
+ b'dCarrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"bu'
+ b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908'
+ b'606e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequisites":[]}],"kind":"cm-source-refere'
+ b'nce-v2","occurrence":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d998'
+ b'5c6e15da","context_span":{"end":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"ele'
+ b'ment_path":[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f87e9fe2'
+ b'35924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence_id":"o1","rid":"s'
+ b'ynthetic-rid","source_id":"s1"},"opaque_expression":{"classification":"OPAQUE","owner_id":"o1","'
+ b'raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"ProjectEx'
+ b'pression","span":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a'
+ b'78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC'
+ b'_ONLY","source":{"identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED'
+ b'","rid":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"ArtifactRef","le'
+ b'ngth":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da"},"source_i'
+ b'd":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1'
+ b'","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"Candid'
+ b'ateTextReference","span":{"end":119,"start":115}},"to_id":"c1"}],"state":{"actual_value":null,"a'
+ b'dmission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED",'
+ b'"readiness":"REFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}')
+EMPTY_SOURCE = (b'<Project xmlns="urn:fixture"><Choose><When Condition="\'$(Mode)\' == \'A\'"><PropertyGroup><P Co'
+ b'ndition="\'$(P)\' == \'\'"></P></PropertyGroup></When><Otherwise><PropertyGroup><P Condition'
+ b'="\'$(Mode)\' != \'A\'">second</P></PropertyGroup></Otherwise></Choose><Import Project="$([Opaqu'
+ b'e]::Call(\'$(P)\'))" Condition="Exists(\'x\')" /></Project>')
+EMPTY = (b'{"candidates":[{"branch":"When","choose_context":{"end":247,"start":29},"conditions":[{"placemen'
+ b't":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha25'
+ b'6":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93ceffce43","role":"CandidateCondition'
+ b'Reference","span":{"end":70,"start":54}}},{"placement":"SELF","syntax":{"classification":"UNEVAL'
+ b'UATED","owner_id":"c1","raw_sha256":"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f2640198'
+ b'9ca8f","role":"CandidateConditionReference","span":{"end":113,"start":101}}}],"declaration":{"co'
+ b'ntext_sha256":"52812661e8cbd6685df80dca647b9db50c0f77323246fcd9507a50f3121a9ecd","context_span":'
+ b'{"end":327,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"element_path":[0,0'
+ b',0,0,0],"namespace":"urn:fixture","raw_element_sha256":"4be8b17df5088dec3cca71d330f9fe2accc17598'
+ b'75c44c6721f3e0719f9e48c0","span":{"end":119,"start":87}},"occurrence_id":"o1","rid":"synthetic-r'
+ b'id","source_id":"s1"},"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c'
+ b'1","raw_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","role":"Candi'
+ b'dateTextReference","span":{"end":115,"start":115}}},{"branch":"Otherwise","choose_context":{"end'
+ b'":247,"start":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+ b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca961d4","ro'
+ b'le":"CandidateConditionReference","span":{"end":198,"start":182}}}],"declaration":{"context_sha2'
+ b'56":"52812661e8cbd6685df80dca647b9db50c0f77323246fcd9507a50f3121a9ecd","context_span":{"end":327'
+ b',"start":0},"id":"c2","kind":"CandidateDeclarationRef","location":{"element_path":[0,0,1,0,0],"n'
+ b'amespace":"urn:fixture","raw_element_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85'
+ b'b07ea23f218b7e","span":{"end":210,"start":168}},"occurrence_id":"o1","rid":"synthetic-rid","sour'
+ b'ce_id":"s1"},"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+ b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTextR'
+ b'eference","span":{"end":206,"start":200}}}],"carriers":[{"artifact":{"buffer_id":"fixture/ledger'
+ b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6'
+ b'da91ac406585f0"},"authority":"NOT_GRANTED","declared_role":"source-set-ledger","kind":"Unverifie'
+ b'dCarrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"bu'
+ b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908'
+ b'606e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequisites":[]}],"kind":"cm-source-refere'
+ b'nce-v2","occurrence":{"context_sha256":"52812661e8cbd6685df80dca647b9db50c0f77323246fcd9507a50f3'
+ b'121a9ecd","context_span":{"end":327,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"ele'
+ b'ment_path":[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f87e9fe2'
+ b'35924ce81c17fd87029f8bfd88e56e943","span":{"end":317,"start":247}},"occurrence_id":"o1","rid":"s'
+ b'ynthetic-rid","source_id":"s1"},"opaque_expression":{"classification":"OPAQUE","owner_id":"o1","'
+ b'raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"ProjectEx'
+ b'pression","span":{"end":289,"start":264}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a'
+ b'78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC'
+ b'_ONLY","source":{"identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED'
+ b'","rid":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"ArtifactRef","le'
+ b'ngth":327,"sha256":"52812661e8cbd6685df80dca647b9db50c0f77323246fcd9507a50f3121a9ecd"},"source_i'
+ b'd":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1'
+ b'","raw_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","role":"Candid'
+ b'ateTextReference","span":{"end":115,"start":115}},"to_id":"c1"}],"state":{"actual_value":null,"a'
+ b'dmission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED",'
+ b'"readiness":"REFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}')
+VECTORS = {'aggregate-strings-8191': b'{"candidates":[{"branch":"Otherwise","choose_context":{"end":2147483'
+                           b'647,"start":2147483647},"conditions":[{"placement":"ANCESTOR_BEFORE_'
+                           b'ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","role":"CandidateConditionReference","span":{"end":2147483647,"s'
+                           b'tart":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":'
+                           b'{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000'
+                           b'0000000000000000000000000000000000000000000000000000","role":"Candid'
+                           b'ateConditionReference","span":{"end":2147483647,"start":2147483647}}'
+                           b'},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":'
+                           b'"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000000000000000000000'
+                           b'0000000000000000000000000000000000","role":"CandidateConditionRefere'
+                           b'nce","span":{"end":2147483647,"start":2147483647}}},{"placement":"AN'
+                           b'CESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","own'
+                           b'er_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAA","raw_sha256":"000000000000000000000000000000000000000000000000'
+                           b'0000000000000000","role":"CandidateConditionReference","span":{"end"'
+                           b':2147483647,"start":2147483647}}}],"declaration":{"context_sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000","c'
+                           b'ontext_span":{"end":2147483647,"start":2147483647},"id":"AAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"Candi'
+                           b'dateDeclarationRef","location":{"element_path":[2147483647,214748364'
+                           b'7,2147483647,2147483647,2147483647,2147483647,2147483647,2147483647]'
+                           b',"namespace":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","span":{"end":2147483647,"start":2147483647}},"occurrence_id":"A'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ri'
+                           b'd":"synthetic-rid","source_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"duplicate_group":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text":{"classificat'
+                           b'ion":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000","role":"CandidateConditionR'
+                           b'eference","span":{"end":2147483647,"start":2147483647}}},{"branch":"'
+                           b'Otherwise","choose_context":{"end":2147483647,"start":2147483647},"c'
+                           b'onditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classi'
+                           b'fication":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","role":"CandidateCondi'
+                           b'tionReference","span":{"end":2147483647,"start":2147483647}}},{"plac'
+                           b'ement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALU'
+                           b'ATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAA","raw_sha256":"00000000000000000000000000000000000000'
+                           b'00000000000000000000000000","role":"CandidateConditionReference","sp'
+                           b'an":{"end":2147483647,"start":2147483647}}},{"placement":"ANCESTOR_B'
+                           b'EFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","r'
+                           b'aw_sha256":"00000000000000000000000000000000000000000000000000000000'
+                           b'00000000","role":"CandidateConditionReference","span":{"end":2147483'
+                           b'647,"start":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","sy'
+                           b'ntax":{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000'
+                           b'0000000000000000000000000000000000000000000000000000000000","role":"'
+                           b'CandidateConditionReference","span":{"end":2147483647,"start":214748'
+                           b'3647}}}],"declaration":{"context_sha256":"00000000000000000000000000'
+                           b'00000000000000000000000000000000000000","context_span":{"end":214748'
+                           b'3647,"start":2147483647},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"CandidateDeclarationRef","locat'
+                           b'ion":{"element_path":[2147483647,2147483647,2147483647,2147483647,21'
+                           b'47483647,2147483647,2147483647,2147483647],"namespace":"xxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","span":{"end":21474836'
+                           b'47,"start":2147483647}},"occurrence_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","rid":"synthetic-rid","source'
+                           b'_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AA"},"duplicate_group":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAA","text":{"classification":"UNEVALUATED","owner_'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","raw_sha256":"000000000000000000000000000000000000000000000000000'
+                           b'0000000000000","role":"CandidateConditionReference","span":{"end":21'
+                           b'47483647,"start":2147483647}}}],"carriers":[{"artifact":{"buffer_id"'
+                           b':"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",'
+                           b'"kind":"ArtifactRef","length":2147483647,"sha256":"00000000000000000'
+                           b'00000000000000000000000000000000000000000000000"},"authority":"NOT_G'
+                           b'RANTED","declared_role":"sdk-intrinsic-candidate","kind":"Unverified'
+                           b'CarrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"'
+                           b'evidence":[{"artifact":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"ArtifactRef","length":214'
+                           b'7483647,"sha256":"00000000000000000000000000000000000000000000000000'
+                           b'00000000000000"},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAA","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artifact":{"buffer_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"'
+                           b'ArtifactRef","length":2147483647,"sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000"},"id":"AAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","prerequisites":["AAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artif'
+                           b'act":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAA","kind":"ArtifactRef","length":2147483647,"sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000"},"'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","A","A'
+                           b'"]},{"artifact":{"buffer_id":"A","kind":"ArtifactRef","length":21474'
+                           b'83647,"sha256":"0000000000000000000000000000000000000000000000000000'
+                           b'000000000000"},"id":"A","prerequisites":["A","A","A","A"]}],"kind":"'
+                           b'cm-source-reference-v2","occurrence":{"context_sha256":"000000000000'
+                           b'0000000000000000000000000000000000000000000000000000","context_span"'
+                           b':{"end":2147483647,"start":2147483647},"id":"A","kind":"CandidateDec'
+                           b'larationRef","location":{"element_path":[2147483647,2147483647,21474'
+                           b'83647,2147483647,2147483647,2147483647,2147483647,2147483647],"names'
+                           b'pace":"","raw_element_sha256":"0000000000000000000000000000000000000'
+                           b'000000000000000000000000000","span":{"end":2147483647,"start":214748'
+                           b'3647}},"occurrence_id":"A","rid":"synthetic-rid","source_id":"A"},"o'
+                           b'paque_expression":{"classification":"UNEVALUATED","owner_id":"A","ra'
+                           b'w_sha256":"000000000000000000000000000000000000000000000000000000000'
+                           b'0000000","role":"CandidateConditionReference","span":{"end":21474836'
+                           b'47,"start":2147483647}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd'
+                           b'60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"prod'
+                           b'ucer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_cla'
+                           b'im":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED",'
+                           b'"rid":"synthetic-rid","source_artifact":{"buffer_id":"A","kind":"Art'
+                           b'ifactRef","length":2147483647,"sha256":"0000000000000000000000000000'
+                           b'000000000000000000000000000000000000"},"source_id":"A"},"source_edge'
+                           b's":[{"from_id":"A","syntax":{"classification":"UNEVALUATED","owner_i'
+                           b'd":"A","raw_sha256":"00000000000000000000000000000000000000000000000'
+                           b'00000000000000000","role":"CandidateConditionReference","span":{"end'
+                           b'":2147483647,"start":2147483647}},"to_id":"A"},{"from_id":"A","synta'
+                           b'x":{"classification":"UNEVALUATED","owner_id":"A","raw_sha256":"0000'
+                           b'000000000000000000000000000000000000000000000000000000000000","role"'
+                           b':"CandidateConditionReference","span":{"end":2147483647,"start":2147'
+                           b'483647}},"to_id":"A"},{"from_id":"A","syntax":{"classification":"UNE'
+                           b'VALUATED","owner_id":"A","raw_sha256":"00000000000000000000000000000'
+                           b'00000000000000000000000000000000000","role":"CandidateConditionRefer'
+                           b'ence","span":{"end":2147483647,"start":2147483647}},"to_id":"A"},{"f'
+                           b'rom_id":"A","syntax":{"classification":"UNEVALUATED","owner_id":"A",'
+                           b'"raw_sha256":"000000000000000000000000000000000000000000000000000000'
+                           b'0000000000","role":"CandidateConditionReference","span":{"end":21474'
+                           b'83647,"start":2147483647}},"to_id":"A"}],"state":{"actual_value":nul'
+                           b'l,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT_'
+                           b'EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin":'
+                           b'null,"winner":null},"verifier_registry":[]}',
+ 'aggregate-strings-8192': b'{"candidates":[{"branch":"Otherwise","choose_context":{"end":2147483'
+                           b'647,"start":2147483647},"conditions":[{"placement":"ANCESTOR_BEFORE_'
+                           b'ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","role":"CandidateConditionReference","span":{"end":2147483647,"s'
+                           b'tart":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":'
+                           b'{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000'
+                           b'0000000000000000000000000000000000000000000000000000","role":"Candid'
+                           b'ateConditionReference","span":{"end":2147483647,"start":2147483647}}'
+                           b'},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":'
+                           b'"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000000000000000000000'
+                           b'0000000000000000000000000000000000","role":"CandidateConditionRefere'
+                           b'nce","span":{"end":2147483647,"start":2147483647}}},{"placement":"AN'
+                           b'CESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","own'
+                           b'er_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAA","raw_sha256":"000000000000000000000000000000000000000000000000'
+                           b'0000000000000000","role":"CandidateConditionReference","span":{"end"'
+                           b':2147483647,"start":2147483647}}}],"declaration":{"context_sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000","c'
+                           b'ontext_span":{"end":2147483647,"start":2147483647},"id":"AAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"Candi'
+                           b'dateDeclarationRef","location":{"element_path":[2147483647,214748364'
+                           b'7,2147483647,2147483647,2147483647,2147483647,2147483647,2147483647]'
+                           b',"namespace":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","span":{"end":2147483647,"start":2147483647}},"occurrence_id":"A'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ri'
+                           b'd":"synthetic-rid","source_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"duplicate_group":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text":{"classificat'
+                           b'ion":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000","role":"CandidateConditionR'
+                           b'eference","span":{"end":2147483647,"start":2147483647}}},{"branch":"'
+                           b'Otherwise","choose_context":{"end":2147483647,"start":2147483647},"c'
+                           b'onditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classi'
+                           b'fication":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","role":"CandidateCondi'
+                           b'tionReference","span":{"end":2147483647,"start":2147483647}}},{"plac'
+                           b'ement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALU'
+                           b'ATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAA","raw_sha256":"00000000000000000000000000000000000000'
+                           b'00000000000000000000000000","role":"CandidateConditionReference","sp'
+                           b'an":{"end":2147483647,"start":2147483647}}},{"placement":"ANCESTOR_B'
+                           b'EFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","r'
+                           b'aw_sha256":"00000000000000000000000000000000000000000000000000000000'
+                           b'00000000","role":"CandidateConditionReference","span":{"end":2147483'
+                           b'647,"start":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","sy'
+                           b'ntax":{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000'
+                           b'0000000000000000000000000000000000000000000000000000000000","role":"'
+                           b'CandidateConditionReference","span":{"end":2147483647,"start":214748'
+                           b'3647}}}],"declaration":{"context_sha256":"00000000000000000000000000'
+                           b'00000000000000000000000000000000000000","context_span":{"end":214748'
+                           b'3647,"start":2147483647},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"CandidateDeclarationRef","locat'
+                           b'ion":{"element_path":[2147483647,2147483647,2147483647,2147483647,21'
+                           b'47483647,2147483647,2147483647,2147483647],"namespace":"xxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","span":{"end":21474836'
+                           b'47,"start":2147483647}},"occurrence_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","rid":"synthetic-rid","source'
+                           b'_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AA"},"duplicate_group":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAA","text":{"classification":"UNEVALUATED","owner_'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","raw_sha256":"000000000000000000000000000000000000000000000000000'
+                           b'0000000000000","role":"CandidateConditionReference","span":{"end":21'
+                           b'47483647,"start":2147483647}}}],"carriers":[{"artifact":{"buffer_id"'
+                           b':"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",'
+                           b'"kind":"ArtifactRef","length":2147483647,"sha256":"00000000000000000'
+                           b'00000000000000000000000000000000000000000000000"},"authority":"NOT_G'
+                           b'RANTED","declared_role":"sdk-intrinsic-candidate","kind":"Unverified'
+                           b'CarrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"'
+                           b'evidence":[{"artifact":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"ArtifactRef","length":214'
+                           b'7483647,"sha256":"00000000000000000000000000000000000000000000000000'
+                           b'00000000000000"},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAA","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artifact":{"buffer_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"'
+                           b'ArtifactRef","length":2147483647,"sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000"},"id":"AAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","prerequisites":["AAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artif'
+                           b'act":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAA","kind":"ArtifactRef","length":2147483647,"sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000"},"'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","A","'
+                           b'A"]},{"artifact":{"buffer_id":"A","kind":"ArtifactRef","length":2147'
+                           b'483647,"sha256":"000000000000000000000000000000000000000000000000000'
+                           b'0000000000000"},"id":"A","prerequisites":["A","A","A","A"]}],"kind":'
+                           b'"cm-source-reference-v2","occurrence":{"context_sha256":"00000000000'
+                           b'00000000000000000000000000000000000000000000000000000","context_span'
+                           b'":{"end":2147483647,"start":2147483647},"id":"A","kind":"CandidateDe'
+                           b'clarationRef","location":{"element_path":[2147483647,2147483647,2147'
+                           b'483647,2147483647,2147483647,2147483647,2147483647,2147483647],"name'
+                           b'space":"","raw_element_sha256":"000000000000000000000000000000000000'
+                           b'0000000000000000000000000000","span":{"end":2147483647,"start":21474'
+                           b'83647}},"occurrence_id":"A","rid":"synthetic-rid","source_id":"A"},"'
+                           b'opaque_expression":{"classification":"UNEVALUATED","owner_id":"A","r'
+                           b'aw_sha256":"00000000000000000000000000000000000000000000000000000000'
+                           b'00000000","role":"CandidateConditionReference","span":{"end":2147483'
+                           b'647,"start":2147483647}},"policy_sha256":"f41e15f0a35b6f87552e7712fb'
+                           b'd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"pro'
+                           b'ducer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_cl'
+                           b'aim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED"'
+                           b',"rid":"synthetic-rid","source_artifact":{"buffer_id":"A","kind":"Ar'
+                           b'tifactRef","length":2147483647,"sha256":"000000000000000000000000000'
+                           b'0000000000000000000000000000000000000"},"source_id":"A"},"source_edg'
+                           b'es":[{"from_id":"A","syntax":{"classification":"UNEVALUATED","owner_'
+                           b'id":"A","raw_sha256":"0000000000000000000000000000000000000000000000'
+                           b'000000000000000000","role":"CandidateConditionReference","span":{"en'
+                           b'd":2147483647,"start":2147483647}},"to_id":"A"},{"from_id":"A","synt'
+                           b'ax":{"classification":"UNEVALUATED","owner_id":"A","raw_sha256":"000'
+                           b'0000000000000000000000000000000000000000000000000000000000000","role'
+                           b'":"CandidateConditionReference","span":{"end":2147483647,"start":214'
+                           b'7483647}},"to_id":"A"},{"from_id":"A","syntax":{"classification":"UN'
+                           b'EVALUATED","owner_id":"A","raw_sha256":"0000000000000000000000000000'
+                           b'000000000000000000000000000000000000","role":"CandidateConditionRefe'
+                           b'rence","span":{"end":2147483647,"start":2147483647}},"to_id":"A"},{"'
+                           b'from_id":"A","syntax":{"classification":"UNEVALUATED","owner_id":"A"'
+                           b',"raw_sha256":"00000000000000000000000000000000000000000000000000000'
+                           b'00000000000","role":"CandidateConditionReference","span":{"end":2147'
+                           b'483647,"start":2147483647}},"to_id":"A"}],"state":{"actual_value":nu'
+                           b'll,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT'
+                           b'_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin"'
+                           b':null,"winner":null},"verifier_registry":[]}',
+ 'aggregate-strings-8193': b'{"candidates":[{"branch":"Otherwise","choose_context":{"end":2147483'
+                           b'647,"start":2147483647},"conditions":[{"placement":"ANCESTOR_BEFORE_'
+                           b'ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","role":"CandidateConditionReference","span":{"end":2147483647,"s'
+                           b'tart":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":'
+                           b'{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000'
+                           b'0000000000000000000000000000000000000000000000000000","role":"Candid'
+                           b'ateConditionReference","span":{"end":2147483647,"start":2147483647}}'
+                           b'},{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":'
+                           b'"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000000000000000000000000000'
+                           b'0000000000000000000000000000000000","role":"CandidateConditionRefere'
+                           b'nce","span":{"end":2147483647,"start":2147483647}}},{"placement":"AN'
+                           b'CESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","own'
+                           b'er_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAA","raw_sha256":"000000000000000000000000000000000000000000000000'
+                           b'0000000000000000","role":"CandidateConditionReference","span":{"end"'
+                           b':2147483647,"start":2147483647}}}],"declaration":{"context_sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000","c'
+                           b'ontext_span":{"end":2147483647,"start":2147483647},"id":"AAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"Candi'
+                           b'dateDeclarationRef","location":{"element_path":[2147483647,214748364'
+                           b'7,2147483647,2147483647,2147483647,2147483647,2147483647,2147483647]'
+                           b',"namespace":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha'
+                           b'256":"00000000000000000000000000000000000000000000000000000000000000'
+                           b'00","span":{"end":2147483647,"start":2147483647}},"occurrence_id":"A'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ri'
+                           b'd":"synthetic-rid","source_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"duplicate_group":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text":{"classificat'
+                           b'ion":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000","role":"CandidateConditionR'
+                           b'eference","span":{"end":2147483647,"start":2147483647}}},{"branch":"'
+                           b'Otherwise","choose_context":{"end":2147483647,"start":2147483647},"c'
+                           b'onditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classi'
+                           b'fication":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","role":"CandidateCondi'
+                           b'tionReference","span":{"end":2147483647,"start":2147483647}}},{"plac'
+                           b'ement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALU'
+                           b'ATED","owner_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAA","raw_sha256":"00000000000000000000000000000000000000'
+                           b'00000000000000000000000000","role":"CandidateConditionReference","sp'
+                           b'an":{"end":2147483647,"start":2147483647}}},{"placement":"ANCESTOR_B'
+                           b'EFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","owner_id":"'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","r'
+                           b'aw_sha256":"00000000000000000000000000000000000000000000000000000000'
+                           b'00000000","role":"CandidateConditionReference","span":{"end":2147483'
+                           b'647,"start":2147483647}}},{"placement":"ANCESTOR_BEFORE_ELEMENT","sy'
+                           b'ntax":{"classification":"UNEVALUATED","owner_id":"AAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","raw_sha256":"000000'
+                           b'0000000000000000000000000000000000000000000000000000000000","role":"'
+                           b'CandidateConditionReference","span":{"end":2147483647,"start":214748'
+                           b'3647}}}],"declaration":{"context_sha256":"00000000000000000000000000'
+                           b'00000000000000000000000000000000000000","context_span":{"end":214748'
+                           b'3647,"start":2147483647},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"CandidateDeclarationRef","locat'
+                           b'ion":{"element_path":[2147483647,2147483647,2147483647,2147483647,21'
+                           b'47483647,2147483647,2147483647,2147483647],"namespace":"xxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                           b'xxxxxxxxxxxxxxxxxxxxxxxx","raw_element_sha256":"00000000000000000000'
+                           b'00000000000000000000000000000000000000000000","span":{"end":21474836'
+                           b'47,"start":2147483647}},"occurrence_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","rid":"synthetic-rid","source'
+                           b'_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AA"},"duplicate_group":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAA","text":{"classification":"UNEVALUATED","owner_'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","raw_sha256":"000000000000000000000000000000000000000000000000000'
+                           b'0000000000000","role":"CandidateConditionReference","span":{"end":21'
+                           b'47483647,"start":2147483647}}}],"carriers":[{"artifact":{"buffer_id"'
+                           b':"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",'
+                           b'"kind":"ArtifactRef","length":2147483647,"sha256":"00000000000000000'
+                           b'00000000000000000000000000000000000000000000000"},"authority":"NOT_G'
+                           b'RANTED","declared_role":"sdk-intrinsic-candidate","kind":"Unverified'
+                           b'CarrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"'
+                           b'evidence":[{"artifact":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"ArtifactRef","length":214'
+                           b'7483647,"sha256":"00000000000000000000000000000000000000000000000000'
+                           b'00000000000000"},"id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAA","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artifact":{"buffer_id":"AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","kind":"'
+                           b'ArtifactRef","length":2147483647,"sha256":"0000000000000000000000000'
+                           b'000000000000000000000000000000000000000"},"id":"AAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","prerequisites":["AAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAA'
+                           b'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]},{"artif'
+                           b'act":{"buffer_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAA","kind":"ArtifactRef","length":2147483647,"sha256":"'
+                           b'0000000000000000000000000000000000000000000000000000000000000000"},"'
+                           b'id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'A","prerequisites":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+                           b'AAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","A",'
+                           b'"A"]},{"artifact":{"buffer_id":"A","kind":"ArtifactRef","length":214'
+                           b'7483647,"sha256":"00000000000000000000000000000000000000000000000000'
+                           b'00000000000000"},"id":"A","prerequisites":["A","A","A","A"]}],"kind"'
+                           b':"cm-source-reference-v2","occurrence":{"context_sha256":"0000000000'
+                           b'000000000000000000000000000000000000000000000000000000","context_spa'
+                           b'n":{"end":2147483647,"start":2147483647},"id":"A","kind":"CandidateD'
+                           b'eclarationRef","location":{"element_path":[2147483647,2147483647,214'
+                           b'7483647,2147483647,2147483647,2147483647,2147483647,2147483647],"nam'
+                           b'espace":"","raw_element_sha256":"00000000000000000000000000000000000'
+                           b'00000000000000000000000000000","span":{"end":2147483647,"start":2147'
+                           b'483647}},"occurrence_id":"A","rid":"synthetic-rid","source_id":"A"},'
+                           b'"opaque_expression":{"classification":"UNEVALUATED","owner_id":"A","'
+                           b'raw_sha256":"0000000000000000000000000000000000000000000000000000000'
+                           b'000000000","role":"CandidateConditionReference","span":{"end":214748'
+                           b'3647,"start":2147483647}},"policy_sha256":"f41e15f0a35b6f87552e7712f'
+                           b'bd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"pr'
+                           b'oducer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_c'
+                           b'laim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED'
+                           b'","rid":"synthetic-rid","source_artifact":{"buffer_id":"A","kind":"A'
+                           b'rtifactRef","length":2147483647,"sha256":"00000000000000000000000000'
+                           b'00000000000000000000000000000000000000"},"source_id":"A"},"source_ed'
+                           b'ges":[{"from_id":"A","syntax":{"classification":"UNEVALUATED","owner'
+                           b'_id":"A","raw_sha256":"000000000000000000000000000000000000000000000'
+                           b'0000000000000000000","role":"CandidateConditionReference","span":{"e'
+                           b'nd":2147483647,"start":2147483647}},"to_id":"A"},{"from_id":"A","syn'
+                           b'tax":{"classification":"UNEVALUATED","owner_id":"A","raw_sha256":"00'
+                           b'00000000000000000000000000000000000000000000000000000000000000","rol'
+                           b'e":"CandidateConditionReference","span":{"end":2147483647,"start":21'
+                           b'47483647}},"to_id":"A"},{"from_id":"A","syntax":{"classification":"U'
+                           b'NEVALUATED","owner_id":"A","raw_sha256":"000000000000000000000000000'
+                           b'0000000000000000000000000000000000000","role":"CandidateConditionRef'
+                           b'erence","span":{"end":2147483647,"start":2147483647}},"to_id":"A"},{'
+                           b'"from_id":"A","syntax":{"classification":"UNEVALUATED","owner_id":"A'
+                           b'","raw_sha256":"0000000000000000000000000000000000000000000000000000'
+                           b'000000000000","role":"CandidateConditionReference","span":{"end":214'
+                           b'7483647,"start":2147483647}},"to_id":"A"}],"state":{"actual_value":n'
+                           b'ull,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NO'
+                           b'T_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin'
+                           b'":null,"winner":null},"verifier_registry":[]}',
+ 'ancestor-moved-inside-element': b'{"candidates":[{"branch":"When","choose_context":{"end":251,'
+                                  b'"start":29},"conditions":[{"placement":"ANCESTOR_BEFORE_ELEM'
+                                  b'ENT","syntax":{"classification":"UNEVALUATED","owner_id":"c1'
+                                  b'","raw_sha256":"197f928f5283ae488812c45657fff9b6554217c45c27'
+                                  b'821ea20f26401989ca8f","role":"CandidateConditionReference","'
+                                  b'span":{"end":113,"start":101}}},{"placement":"SELF","syntax"'
+                                  b':{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256'
+                                  b'":"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401'
+                                  b'989ca8f","role":"CandidateConditionReference","span":{"end":'
+                                  b'113,"start":101}}}],"declaration":{"context_sha256":"904ae85'
+                                  b'9f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","'
+                                  b'context_span":{"end":331,"start":0},"id":"c1","kind":"Candid'
+                                  b'ateDeclarationRef","location":{"element_path":[0,0,0,0,0],"n'
+                                  b'amespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243a'
+                                  b'c4f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{'
+                                  b'"end":123,"start":87}},"occurrence_id":"o1","rid":"synthetic'
+                                  b'-rid","source_id":"s1"},"duplicate_group":"P","text":{"class'
+                                  b'ification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0da'
+                                  b'f4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c"'
+                                  b',"role":"CandidateTextReference","span":{"end":119,"start":1'
+                                  b'15}}},{"branch":"Otherwise","choose_context":{"end":251,"sta'
+                                  b'rt":29},"conditions":[{"placement":"SELF","syntax":{"classif'
+                                  b'ication":"UNEVALUATED","owner_id":"c2","raw_sha256":"606f458'
+                                  b'53bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca961d4","'
+                                  b'role":"CandidateConditionReference","span":{"end":202,"start'
+                                  b'":186}}}],"declaration":{"context_sha256":"904ae859f60da1999'
+                                  b'2489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_sp'
+                                  b'an":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclara'
+                                  b'tionRef","location":{"element_path":[0,0,1,0,0],"namespace":'
+                                  b'"urn:fixture","raw_element_sha256":"3051a2f4aad62add34cdad93'
+                                  b'81e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{"end":214,'
+                                  b'"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","so'
+                                  b'urce_id":"s1"},"duplicate_group":"P","text":{"classification'
+                                  b'":"UNEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67a4a'
+                                  b'017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"'
+                                  b'CandidateTextReference","span":{"end":210,"start":204}}}],"c'
+                                  b'arriers":[{"artifact":{"buffer_id":"fixture/ledger","kind":"'
+                                  b'ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c9'
+                                  b'08606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_'
+                                  b'GRANTED","declared_role":"source-set-ledger","kind":"Unverif'
+                                  b'iedCarrierRef","producer":null,"proof":"UNVERIFIED","verifie'
+                                  b'r":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledg'
+                                  b'er","kind":"ArtifactRef","length":102,"sha256":"07ec832f7879'
+                                  b'6eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":'
+                                  b'"e1","prerequisites":[]}],"kind":"cm-source-reference-v2","o'
+                                  b'ccurrence":{"context_sha256":"904ae859f60da19992489a9c317492'
+                                  b'72e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":33'
+                                  b'1,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"e'
+                                  b'lement_path":[0,1],"namespace":"urn:fixture","raw_element_sh'
+                                  b'a256":"9fde177a94fe48c51450b75f87e9fe235924ce81c17fd87029f8b'
+                                  b'fd88e56e943","span":{"end":321,"start":251}},"occurrence_id"'
+                                  b':"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expres'
+                                  b'sion":{"classification":"OPAQUE","owner_id":"o1","raw_sha256'
+                                  b'":"0df56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71'
+                                  b'd8d7608","role":"ProjectExpression","span":{"end":293,"start'
+                                  b'":268}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e51077'
+                                  b'9a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"prod'
+                                  b'ucer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"iden'
+                                  b'tity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenanc'
+                                  b'e":"UNVERIFIED","rid":"synthetic-rid","source_artifact":{"bu'
+                                  b'ffer_id":"fixture/source","kind":"ArtifactRef","length":331,'
+                                  b'"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d52'
+                                  b'50d9985c6e15da"},"source_id":"s1"},"source_edges":[{"from_id'
+                                  b'":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"'
+                                  b'c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f'
+                                  b'19ad006a77cfe7dbaad52c","role":"CandidateTextReference","spa'
+                                  b'n":{"end":119,"start":115}},"to_id":"c1"}],"state":{"actual_'
+                                  b'value":null,"admission":"REFUSED","authority":"NOT_GRANTED",'
+                                  b'"evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness'
+                                  b'":"REFUSED","runtime_pin":null,"winner":null},"verifier_regi'
+                                  b'stry":[]}',
+ 'chain3': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+           b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+           b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+           b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+           b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+           b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+           b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+           b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+           b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+           b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+           b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+           b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+           b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+           b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+           b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+           b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+           b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+           b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+           b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+           b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+           b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+           b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+           b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+           b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+           b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+           b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+           b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+           b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+           b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+           b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+           b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+           b'97254be173a6da91ac406585f0"},"id":"a","prerequisites":["b"]},{"artifact":{"buffer_id'
+           b'":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e56'
+           b'7c908606e9317ef8397254be173a6da91ac406585f0"},"id":"b","prerequisites":["c"]},{"arti'
+           b'fact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec'
+           b'832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"c","prerequisit'
+           b'es":[]}],"kind":"cm-source-reference-v2","occurrence":{"context_sha256":"904ae859f60'
+           b'da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"st'
+           b'art":0},"id":"o1","kind":"OccurrenceRef","location":{"element_path":[0,1],"namespace'
+           b'":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f87e9fe235924ce81c17fd8'
+           b'7029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence_id":"o1","rid":"synt'
+           b'hetic-rid","source_id":"s1"},"opaque_expression":{"classification":"OPAQUE","owner_i'
+           b'd":"o1","raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d76'
+           b'08","role":"ProjectExpression","span":{"end":293,"start":268}},"policy_sha256":"f41e'
+           b'15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":nul'
+           b'l,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_claim":"FIXT'
+           b'URE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid":"synthetic-rid","so'
+           b'urce_artifact":{"buffer_id":"fixture/source","kind":"ArtifactRef","length":331,"sha2'
+           b'56":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da"},"source_id":'
+           b'"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification":"UNEVALUATED","owne'
+           b'r_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dba'
+           b'ad52c","role":"CandidateTextReference","span":{"end":119,"start":115}},"to_id":"c1"}'
+           b'],"state":{"actual_value":null,"admission":"REFUSED","authority":"NOT_GRANTED","eval'
+           b'uation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin":nul'
+           b'l,"winner":null},"verifier_registry":[]}',
+ 'chain4': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+           b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+           b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+           b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+           b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+           b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+           b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+           b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+           b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+           b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+           b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+           b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+           b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+           b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+           b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+           b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+           b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+           b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+           b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+           b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+           b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+           b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+           b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+           b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+           b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+           b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+           b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+           b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+           b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+           b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+           b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+           b'97254be173a6da91ac406585f0"},"id":"a","prerequisites":["b"]},{"artifact":{"buffer_id'
+           b'":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e56'
+           b'7c908606e9317ef8397254be173a6da91ac406585f0"},"id":"b","prerequisites":["c"]},{"arti'
+           b'fact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec'
+           b'832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"c","prerequisit'
+           b'es":["d"]},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":1'
+           b'02,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id"'
+           b':"d","prerequisites":[]}],"kind":"cm-source-reference-v2","occurrence":{"context_sha'
+           b'256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_spa'
+           b'n":{"end":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"element_path"'
+           b':[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f87e9f'
+           b'e235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence_id"'
+           b':"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"classification":'
+           b'"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09e5068'
+           b'db443b0d0b71d8d7608","role":"ProjectExpression","span":{"end":293,"start":268}},"pol'
+           b'icy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","prod'
+           b'ucer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"iden'
+           b'tity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid":"s'
+           b'ynthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"ArtifactRef","'
+           b'length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15'
+           b'da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification":"U'
+           b'NEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f'
+           b'19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span":{"end":119,"start":11'
+           b'5}},"to_id":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authority":"N'
+           b'OT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED",'
+           b'"runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'cycle': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+          b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+          b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+          b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+          b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+          b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+          b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+          b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+          b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+          b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+          b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+          b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+          b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+          b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+          b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+          b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+          b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+          b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+          b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+          b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+          b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+          b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+          b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+          b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+          b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+          b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+          b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+          b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+          b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+          b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+          b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+          b'97254be173a6da91ac406585f0"},"id":"a","prerequisites":["b"]},{"artifact":{"buffer_id'
+          b'":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e56'
+          b'7c908606e9317ef8397254be173a6da91ac406585f0"},"id":"b","prerequisites":["a"]}],"kind'
+          b'":"cm-source-reference-v2","occurrence":{"context_sha256":"904ae859f60da19992489a9c3'
+          b'1749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"start":0},"id":"'
+          b'o1","kind":"OccurrenceRef","location":{"element_path":[0,1],"namespace":"urn:fixture'
+          b'","raw_element_sha256":"9fde177a94fe48c51450b75f87e9fe235924ce81c17fd87029f8bfd88e56'
+          b'e943","span":{"end":321,"start":251}},"occurrence_id":"o1","rid":"synthetic-rid","so'
+          b'urce_id":"s1"},"opaque_expression":{"classification":"OPAQUE","owner_id":"o1","raw_s'
+          b'ha256":"0df56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"Pr'
+          b'ojectExpression","span":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35b6f8755'
+          b'2e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"producer_re'
+          b'gistry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_claim":"FIXTURE_SUPPLIED",'
+          b'"kind":"SourceRef","provenance":"UNVERIFIED","rid":"synthetic-rid","source_artifact"'
+          b':{"buffer_id":"fixture/source","kind":"ArtifactRef","length":331,"sha256":"904ae859f'
+          b'60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da"},"source_id":"s1"},"source_'
+          b'edges":[{"from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1","ra'
+          b'w_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":'
+          b'"CandidateTextReference","span":{"end":119,"start":115}},"to_id":"c1"}],"state":{"ac'
+          b'tual_value":null,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT_E'
+          b'VALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin":null,"winner":nul'
+          b'l},"verifier_registry":[]}',
+ 'diamond4': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+             b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+             b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+             b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+             b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+             b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+             b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+             b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+             b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+             b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+             b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+             b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+             b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+             b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+             b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+             b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+             b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+             b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+             b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+             b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+             b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+             b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+             b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+             b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+             b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+             b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+             b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+             b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+             b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+             b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+             b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+             b'97254be173a6da91ac406585f0"},"id":"a","prerequisites":["b","c"]},{"artifact":{"buffe'
+             b'r_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc'
+             b'4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"b","prerequisites":["d"]},{"'
+             b'artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"'
+             b'07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"c","prerequ'
+             b'isites":["d"]},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","lengt'
+             b'h":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},'
+             b'"id":"d","prerequisites":[]}],"kind":"cm-source-reference-v2","occurrence":{"context'
+             b'_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context'
+             b'_span":{"end":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"element_p'
+             b'ath":[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f8'
+             b'7e9fe235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence'
+             b'_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"classificati'
+             b'on":"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09e'
+             b'5068db443b0d0b71d8d7608","role":"ProjectExpression","span":{"end":293,"start":268}},'
+             b'"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","'
+             b'producer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"'
+             b'identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid'
+             b'":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"ArtifactRe'
+             b'f","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c'
+             b'6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification'
+             b'":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf3'
+             b'8a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span":{"end":119,"start'
+             b'":115}},"to_id":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authority'
+             b'":"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"REFUS'
+             b'ED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'edges5': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+           b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+           b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+           b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+           b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+           b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+           b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+           b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+           b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+           b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+           b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+           b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+           b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+           b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+           b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+           b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+           b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+           b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+           b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+           b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+           b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+           b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+           b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+           b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+           b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+           b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+           b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+           b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+           b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+           b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+           b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+           b'97254be173a6da91ac406585f0"},"id":"a","prerequisites":["b","c","d"]},{"artifact":{"b'
+           b'uffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796'
+           b'eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"b","prerequisites":["d"]'
+           b'},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha25'
+           b'6":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"c","pre'
+           b'requisites":["d"]},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","l'
+           b'ength":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f'
+           b'0"},"id":"d","prerequisites":[]}],"kind":"cm-source-reference-v2","occurrence":{"con'
+           b'text_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","con'
+           b'text_span":{"end":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"eleme'
+           b'nt_path":[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b'
+           b'75f87e9fe235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurr'
+           b'ence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"classifi'
+           b'cation":"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597450f61ae971d279b8290'
+           b'd09e5068db443b0d0b71d8d7608","role":"ProjectExpression","span":{"end":293,"start":26'
+           b'8}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2'
+           b'c","producer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source'
+           b'":{"identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED",'
+           b'"rid":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"Artifa'
+           b'ctRef","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9'
+           b'985c6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classifica'
+           b'tion":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9'
+           b'dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span":{"end":119,"s'
+           b'tart":115}},"to_id":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","autho'
+           b'rity":"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"R'
+           b'EFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'hash-envelope-65535': b'{"candidates":[{"branch":"When","choose_context":{"end":8192,"start":0},'
+                        b'"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATE'
+                        b'D","owner_id":"c1","raw_sha256":"1440459dda9644ae71c0b7bebd995bd009f477c'
+                        b'1fc5f10d4580fd9ab3e3f43b5","role":"CandidateConditionReference","span":{'
+                        b'"end":8192,"start":3}}},{"placement":"SELF","syntax":{"classification":"'
+                        b'UNEVALUATED","owner_id":"c1","raw_sha256":"d7c09c323f761f37a3baa86fd102c'
+                        b'eabd8315b9593d3ed052413398331b578dc","role":"CandidateConditionReference'
+                        b'","span":{"end":8192,"start":4}}}],"declaration":{"context_sha256":"14d3'
+                        b'313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5","context_s'
+                        b'pan":{"end":8192,"start":0},"id":"c1","kind":"CandidateDeclarationRef","'
+                        b'location":{"element_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_ele'
+                        b'ment_sha256":"6d14496a93d3bc65d052751eeee02b05213311f5bb80644d8edea98f3a'
+                        b'84b04b","span":{"end":8192,"start":1}},"occurrence_id":"o1","rid":"synth'
+                        b'etic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classificatio'
+                        b'n":"UNEVALUATED","owner_id":"c1","raw_sha256":"8c2574892063f995fdf756bce'
+                        b'07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateTextReference"'
+                        b',"span":{"end":7,"start":6}}},{"branch":"Otherwise","choose_context":{"e'
+                        b'nd":8192,"start":0},"conditions":[{"placement":"SELF","syntax":{"classif'
+                        b'ication":"UNEVALUATED","owner_id":"c2","raw_sha256":"c67dfad2e4e71e7696f'
+                        b'f4de6d65d078056eba370f1d489519079481910f540ca","role":"CandidateConditio'
+                        b'nReference","span":{"end":8192,"start":5}}}],"declaration":{"context_sha'
+                        b'256":"14d3313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5",'
+                        b'"context_span":{"end":8192,"start":0},"id":"c2","kind":"CandidateDeclara'
+                        b'tionRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture'
+                        b'","raw_element_sha256":"77e620362ccd191c652f75c95048730a38accc9a946cd477'
+                        b'52e681dd9ba905a7","span":{"end":8192,"start":2}},"occurrence_id":"o1","r'
+                        b'id":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","text":{"cla'
+                        b'ssification":"UNEVALUATED","owner_id":"c2","raw_sha256":"8c2574892063f99'
+                        b'5fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateText'
+                        b'Reference","span":{"end":8,"start":7}}}],"carriers":[{"artifact":{"buffe'
+                        b'r_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec8'
+                        b'32f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority'
+                        b'":"NOT_GRANTED","declared_role":"source-set-ledger","kind":"UnverifiedCa'
+                        b'rrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"eviden'
+                        b'ce":[{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","len'
+                        b'gth":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da9'
+                        b'1ac406585f0"},"id":"e1","prerequisites":[]}],"kind":"cm-source-reference'
+                        b'-v2","occurrence":{"context_sha256":"14d3313fa050fbd2cedc5d87eab247d8b04'
+                        b'8f116a4b357a4d4fd652924f2b8b5","context_span":{"end":8192,"start":0},"id'
+                        b'":"o1","kind":"OccurrenceRef","location":{"element_path":[0,1],"namespac'
+                        b'e":"urn:fixture","raw_element_sha256":"14d3313fa050fbd2cedc5d87eab247d8b'
+                        b'048f116a4b357a4d4fd652924f2b8b5","span":{"end":8192,"start":0}},"occurre'
+                        b'nce_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression"'
+                        b':{"classification":"OPAQUE","owner_id":"o1","raw_sha256":"b92485d01ecf90'
+                        b'7b5433e623ae6e2f4fa80dd52ff9edb462e649cd7d98860b40","role":"ProjectExpre'
+                        b'ssion","span":{"end":3934,"start":8}},"policy_sha256":"f41e15f0a35b6f875'
+                        b'52e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null'
+                        b',"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_c'
+                        b'laim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","r'
+                        b'id":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kin'
+                        b'd":"ArtifactRef","length":8192,"sha256":"14d3313fa050fbd2cedc5d87eab247d'
+                        b'8b048f116a4b357a4d4fd652924f2b8b5"},"source_id":"s1"},"source_edges":[{"'
+                        b'from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1","'
+                        b'raw_sha256":"8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008cc'
+                        b'f41ac","role":"CandidateTextReference","span":{"end":7,"start":6}},"to_i'
+                        b'd":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authority"'
+                        b':"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readin'
+                        b'ess":"REFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'hash-envelope-65536': b'{"candidates":[{"branch":"When","choose_context":{"end":8192,"start":0},'
+                        b'"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATE'
+                        b'D","owner_id":"c1","raw_sha256":"1440459dda9644ae71c0b7bebd995bd009f477c'
+                        b'1fc5f10d4580fd9ab3e3f43b5","role":"CandidateConditionReference","span":{'
+                        b'"end":8192,"start":3}}},{"placement":"SELF","syntax":{"classification":"'
+                        b'UNEVALUATED","owner_id":"c1","raw_sha256":"d7c09c323f761f37a3baa86fd102c'
+                        b'eabd8315b9593d3ed052413398331b578dc","role":"CandidateConditionReference'
+                        b'","span":{"end":8192,"start":4}}}],"declaration":{"context_sha256":"14d3'
+                        b'313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5","context_s'
+                        b'pan":{"end":8192,"start":0},"id":"c1","kind":"CandidateDeclarationRef","'
+                        b'location":{"element_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_ele'
+                        b'ment_sha256":"6d14496a93d3bc65d052751eeee02b05213311f5bb80644d8edea98f3a'
+                        b'84b04b","span":{"end":8192,"start":1}},"occurrence_id":"o1","rid":"synth'
+                        b'etic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classificatio'
+                        b'n":"UNEVALUATED","owner_id":"c1","raw_sha256":"8c2574892063f995fdf756bce'
+                        b'07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateTextReference"'
+                        b',"span":{"end":7,"start":6}}},{"branch":"Otherwise","choose_context":{"e'
+                        b'nd":8192,"start":0},"conditions":[{"placement":"SELF","syntax":{"classif'
+                        b'ication":"UNEVALUATED","owner_id":"c2","raw_sha256":"c67dfad2e4e71e7696f'
+                        b'f4de6d65d078056eba370f1d489519079481910f540ca","role":"CandidateConditio'
+                        b'nReference","span":{"end":8192,"start":5}}}],"declaration":{"context_sha'
+                        b'256":"14d3313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5",'
+                        b'"context_span":{"end":8192,"start":0},"id":"c2","kind":"CandidateDeclara'
+                        b'tionRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture'
+                        b'","raw_element_sha256":"77e620362ccd191c652f75c95048730a38accc9a946cd477'
+                        b'52e681dd9ba905a7","span":{"end":8192,"start":2}},"occurrence_id":"o1","r'
+                        b'id":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","text":{"cla'
+                        b'ssification":"UNEVALUATED","owner_id":"c2","raw_sha256":"8c2574892063f99'
+                        b'5fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateText'
+                        b'Reference","span":{"end":8,"start":7}}}],"carriers":[{"artifact":{"buffe'
+                        b'r_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec8'
+                        b'32f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority'
+                        b'":"NOT_GRANTED","declared_role":"source-set-ledger","kind":"UnverifiedCa'
+                        b'rrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"eviden'
+                        b'ce":[{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","len'
+                        b'gth":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da9'
+                        b'1ac406585f0"},"id":"e1","prerequisites":[]}],"kind":"cm-source-reference'
+                        b'-v2","occurrence":{"context_sha256":"14d3313fa050fbd2cedc5d87eab247d8b04'
+                        b'8f116a4b357a4d4fd652924f2b8b5","context_span":{"end":8192,"start":0},"id'
+                        b'":"o1","kind":"OccurrenceRef","location":{"element_path":[0,1],"namespac'
+                        b'e":"urn:fixture","raw_element_sha256":"14d3313fa050fbd2cedc5d87eab247d8b'
+                        b'048f116a4b357a4d4fd652924f2b8b5","span":{"end":8192,"start":0}},"occurre'
+                        b'nce_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression"'
+                        b':{"classification":"OPAQUE","owner_id":"o1","raw_sha256":"1ad240d2d6b874'
+                        b'9bef47d9876255fd9d9e6f8de00a5a35cd682b937928c5f80c","role":"ProjectExpre'
+                        b'ssion","span":{"end":3935,"start":8}},"policy_sha256":"f41e15f0a35b6f875'
+                        b'52e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null'
+                        b',"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_c'
+                        b'laim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","r'
+                        b'id":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kin'
+                        b'd":"ArtifactRef","length":8192,"sha256":"14d3313fa050fbd2cedc5d87eab247d'
+                        b'8b048f116a4b357a4d4fd652924f2b8b5"},"source_id":"s1"},"source_edges":[{"'
+                        b'from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1","'
+                        b'raw_sha256":"8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008cc'
+                        b'f41ac","role":"CandidateTextReference","span":{"end":7,"start":6}},"to_i'
+                        b'd":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authority"'
+                        b':"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readin'
+                        b'ess":"REFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'hash-envelope-65537': b'{"candidates":[{"branch":"When","choose_context":{"end":8192,"start":0},'
+                        b'"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATE'
+                        b'D","owner_id":"c1","raw_sha256":"1440459dda9644ae71c0b7bebd995bd009f477c'
+                        b'1fc5f10d4580fd9ab3e3f43b5","role":"CandidateConditionReference","span":{'
+                        b'"end":8192,"start":3}}},{"placement":"SELF","syntax":{"classification":"'
+                        b'UNEVALUATED","owner_id":"c1","raw_sha256":"d7c09c323f761f37a3baa86fd102c'
+                        b'eabd8315b9593d3ed052413398331b578dc","role":"CandidateConditionReference'
+                        b'","span":{"end":8192,"start":4}}}],"declaration":{"context_sha256":"14d3'
+                        b'313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5","context_s'
+                        b'pan":{"end":8192,"start":0},"id":"c1","kind":"CandidateDeclarationRef","'
+                        b'location":{"element_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_ele'
+                        b'ment_sha256":"6d14496a93d3bc65d052751eeee02b05213311f5bb80644d8edea98f3a'
+                        b'84b04b","span":{"end":8192,"start":1}},"occurrence_id":"o1","rid":"synth'
+                        b'etic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classificatio'
+                        b'n":"UNEVALUATED","owner_id":"c1","raw_sha256":"8c2574892063f995fdf756bce'
+                        b'07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateTextReference"'
+                        b',"span":{"end":7,"start":6}}},{"branch":"Otherwise","choose_context":{"e'
+                        b'nd":8192,"start":0},"conditions":[{"placement":"SELF","syntax":{"classif'
+                        b'ication":"UNEVALUATED","owner_id":"c2","raw_sha256":"c67dfad2e4e71e7696f'
+                        b'f4de6d65d078056eba370f1d489519079481910f540ca","role":"CandidateConditio'
+                        b'nReference","span":{"end":8192,"start":5}}}],"declaration":{"context_sha'
+                        b'256":"14d3313fa050fbd2cedc5d87eab247d8b048f116a4b357a4d4fd652924f2b8b5",'
+                        b'"context_span":{"end":8192,"start":0},"id":"c2","kind":"CandidateDeclara'
+                        b'tionRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture'
+                        b'","raw_element_sha256":"77e620362ccd191c652f75c95048730a38accc9a946cd477'
+                        b'52e681dd9ba905a7","span":{"end":8192,"start":2}},"occurrence_id":"o1","r'
+                        b'id":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","text":{"cla'
+                        b'ssification":"UNEVALUATED","owner_id":"c2","raw_sha256":"8c2574892063f99'
+                        b'5fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac","role":"CandidateText'
+                        b'Reference","span":{"end":8,"start":7}}}],"carriers":[{"artifact":{"buffe'
+                        b'r_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec8'
+                        b'32f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority'
+                        b'":"NOT_GRANTED","declared_role":"source-set-ledger","kind":"UnverifiedCa'
+                        b'rrierRef","producer":null,"proof":"UNVERIFIED","verifier":null}],"eviden'
+                        b'ce":[{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","len'
+                        b'gth":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da9'
+                        b'1ac406585f0"},"id":"e1","prerequisites":[]}],"kind":"cm-source-reference'
+                        b'-v2","occurrence":{"context_sha256":"14d3313fa050fbd2cedc5d87eab247d8b04'
+                        b'8f116a4b357a4d4fd652924f2b8b5","context_span":{"end":8192,"start":0},"id'
+                        b'":"o1","kind":"OccurrenceRef","location":{"element_path":[0,1],"namespac'
+                        b'e":"urn:fixture","raw_element_sha256":"14d3313fa050fbd2cedc5d87eab247d8b'
+                        b'048f116a4b357a4d4fd652924f2b8b5","span":{"end":8192,"start":0}},"occurre'
+                        b'nce_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression"'
+                        b':{"classification":"OPAQUE","owner_id":"o1","raw_sha256":"a6ee16995abe2b'
+                        b'de9bf94c92ab25e585770592db579cf45a7ebc9fe730e5bf9c","role":"ProjectExpre'
+                        b'ssion","span":{"end":3936,"start":8}},"policy_sha256":"f41e15f0a35b6f875'
+                        b'52e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null'
+                        b',"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_c'
+                        b'laim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","r'
+                        b'id":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kin'
+                        b'd":"ArtifactRef","length":8192,"sha256":"14d3313fa050fbd2cedc5d87eab247d'
+                        b'8b048f116a4b357a4d4fd652924f2b8b5"},"source_id":"s1"},"source_edges":[{"'
+                        b'from_id":"c1","syntax":{"classification":"UNEVALUATED","owner_id":"c1","'
+                        b'raw_sha256":"8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008cc'
+                        b'f41ac","role":"CandidateTextReference","span":{"end":7,"start":6}},"to_i'
+                        b'd":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authority"'
+                        b':"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readin'
+                        b'ess":"REFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'nodes5': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"conditions"'
+           b':[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":"UNEVALUATED","o'
+           b'wner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93'
+           b'ceffce43","role":"CandidateConditionReference","span":{"end":70,"start":54}}},{"plac'
+           b'ement":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":'
+           b'"197f928f5283ae488812c45657fff9b6554217c45c27821ea20f26401989ca8f","role":"Candidate'
+           b'ConditionReference","span":{"end":113,"start":101}}}],"declaration":{"context_sha256'
+           b'":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+           b'{"end":331,"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"elemen'
+           b't_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a243ac4'
+           b'f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start":87}},"oc'
+           b'currence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"duplicate_group":"P","tex'
+           b't":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8'
+           b'a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span'
+           b'":{"end":119,"start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start'
+           b'":29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVALUATED","ow'
+           b'ner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58'
+           b'ca961d4","role":"CandidateConditionReference","span":{"end":202,"start":186}}}],"dec'
+           b'laration":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+           b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarati'
+           b'onRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element'
+           b'_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e","span":{'
+           b'"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"}'
+           b',"duplicate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+           b'ha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"Ca'
+           b'ndidateTextReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact":{"bu'
+           b'ffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796e'
+           b'acc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","decl'
+           b'ared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"proof"'
+           b':"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledger'
+           b'","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef83'
+           b'97254be173a6da91ac406585f0"},"id":"0","prerequisites":[]},{"artifact":{"buffer_id":"'
+           b'fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c9'
+           b'08606e9317ef8397254be173a6da91ac406585f0"},"id":"1","prerequisites":[]},{"artifact":'
+           b'{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78'
+           b'796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"2","prerequisites":[]'
+           b'},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"sha25'
+           b'6":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"3","pre'
+           b'requisites":[]},{"artifact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","leng'
+           b'th":102,"sha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0"}'
+           b',"id":"4","prerequisites":[]}],"kind":"cm-source-reference-v2","occurrence":{"contex'
+           b't_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","contex'
+           b't_span":{"end":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"element_'
+           b'path":[0,1],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94fe48c51450b75f'
+           b'87e9fe235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrenc'
+           b'e_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"classificat'
+           b'ion":"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597450f61ae971d279b8290d09'
+           b'e5068db443b0d0b71d8d7608","role":"ProjectExpression","span":{"end":293,"start":268}}'
+           b',"policy_sha256":"f41e15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c",'
+           b'"producer_receipt":null,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{'
+           b'"identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","ri'
+           b'd":"synthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"ArtifactR'
+           b'ef","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985'
+           b'c6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classificatio'
+           b'n":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf'
+           b'38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextReference","span":{"end":119,"star'
+           b't":115}},"to_id":"c1"}],"state":{"actual_value":null,"admission":"REFUSED","authorit'
+           b'y":"NOT_GRANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"REFU'
+           b'SED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'placement-inferred-auto-forbidden': b'{"candidates":[{"branch":"When","choose_context":{"end":'
+                                      b'251,"start":29},"conditions":[{"placement":"AUTO","synta'
+                                      b'x":{"classification":"UNEVALUATED","owner_id":"c1","raw_'
+                                      b'sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb5290'
+                                      b'3513d9c93ceffce43","role":"CandidateConditionReference",'
+                                      b'"span":{"end":70,"start":54}}},{"placement":"SELF","synt'
+                                      b'ax":{"classification":"UNEVALUATED","owner_id":"c1","raw'
+                                      b'_sha256":"197f928f5283ae488812c45657fff9b6554217c45c2782'
+                                      b'1ea20f26401989ca8f","role":"CandidateConditionReference"'
+                                      b',"span":{"end":113,"start":101}}}],"declaration":{"conte'
+                                      b'xt_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82'
+                                      b'a91d5250d9985c6e15da","context_span":{"end":331,"start":'
+                                      b'0},"id":"c1","kind":"CandidateDeclarationRef","location"'
+                                      b':{"element_path":[0,0,0,0,0],"namespace":"urn:fixture","'
+                                      b'raw_element_sha256":"19c8f54e2a243ac4f373b4387c532a117e6'
+                                      b'f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"start"'
+                                      b':87}},"occurrence_id":"o1","rid":"synthetic-rid","source'
+                                      b'_id":"s1"},"duplicate_group":"P","text":{"classification'
+                                      b'":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507'
+                                      b'd9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c",'
+                                      b'"role":"CandidateTextReference","span":{"end":119,"start'
+                                      b'":115}}},{"branch":"Otherwise","choose_context":{"end":2'
+                                      b'51,"start":29},"conditions":[{"placement":"SELF","syntax'
+                                      b'":{"classification":"UNEVALUATED","owner_id":"c2","raw_s'
+                                      b'ha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e'
+                                      b'53882af58ca961d4","role":"CandidateConditionReference","'
+                                      b'span":{"end":202,"start":186}}}],"declaration":{"context'
+                                      b'_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a9'
+                                      b'1d5250d9985c6e15da","context_span":{"end":331,"start":0}'
+                                      b',"id":"c2","kind":"CandidateDeclarationRef","location":{'
+                                      b'"element_path":[0,0,1,0,0],"namespace":"urn:fixture","ra'
+                                      b'w_element_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9'
+                                      b'737da0cd96c85b07ea23f218b7e","span":{"end":214,"start":1'
+                                      b'72}},"occurrence_id":"o1","rid":"synthetic-rid","source_'
+                                      b'id":"s1"},"duplicate_group":"P","text":{"classification"'
+                                      b':"UNEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67'
+                                      b'a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","'
+                                      b'role":"CandidateTextReference","span":{"end":210,"start"'
+                                      b':204}}}],"carriers":[{"artifact":{"buffer_id":"fixture/l'
+                                      b'edger","kind":"ArtifactRef","length":102,"sha256":"07ec8'
+                                      b'32f78796eacc4e567c908606e9317ef8397254be173a6da91ac40658'
+                                      b'5f0"},"authority":"NOT_GRANTED","declared_role":"source-'
+                                      b'set-ledger","kind":"UnverifiedCarrierRef","producer":nul'
+                                      b'l,"proof":"UNVERIFIED","verifier":null}],"evidence":[{"a'
+                                      b'rtifact":{"buffer_id":"fixture/ledger","kind":"ArtifactR'
+                                      b'ef","length":102,"sha256":"07ec832f78796eacc4e567c908606'
+                                      b'e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequ'
+                                      b'isites":[]}],"kind":"cm-source-reference-v2","occurrence'
+                                      b'":{"context_sha256":"904ae859f60da19992489a9c31749272e59'
+                                      b'801b4cf82a91d5250d9985c6e15da","context_span":{"end":331'
+                                      b',"start":0},"id":"o1","kind":"OccurrenceRef","location":'
+                                      b'{"element_path":[0,1],"namespace":"urn:fixture","raw_ele'
+                                      b'ment_sha256":"9fde177a94fe48c51450b75f87e9fe235924ce81c1'
+                                      b'7fd87029f8bfd88e56e943","span":{"end":321,"start":251}},'
+                                      b'"occurrence_id":"o1","rid":"synthetic-rid","source_id":"'
+                                      b's1"},"opaque_expression":{"classification":"OPAQUE","own'
+                                      b'er_id":"o1","raw_sha256":"0df56af1860f59597450f61ae971d2'
+                                      b'79b8290d09e5068db443b0d0b71d8d7608","role":"ProjectExpre'
+                                      b'ssion","span":{"end":293,"start":268}},"policy_sha256":"'
+                                      b'f41e15f0a35b6f87552e7712fbd60e510779a78f4dce076c8884e0b3'
+                                      b'5e8a3f2c","producer_receipt":null,"producer_registry":nu'
+                                      b'll,"scope":"SYNTHETIC_ONLY","source":{"identity_claim":"'
+                                      b'FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVER'
+                                      b'IFIED","rid":"synthetic-rid","source_artifact":{"buffer_'
+                                      b'id":"fixture/source","kind":"ArtifactRef","length":331,"'
+                                      b'sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91'
+                                      b'd5250d9985c6e15da"},"source_id":"s1"},"source_edges":[{"'
+                                      b'from_id":"c1","syntax":{"classification":"UNEVALUATED","'
+                                      b'owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc5451'
+                                      b'32558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"Candidate'
+                                      b'TextReference","span":{"end":119,"start":115}},"to_id":"'
+                                      b'c1"}],"state":{"actual_value":null,"admission":"REFUSED"'
+                                      b',"authority":"NOT_GRANTED","evaluation":"NOT_EVALUATED",'
+                                      b'"proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin"'
+                                      b':null,"winner":null},"verifier_registry":[]}',
+ 'placement-missing': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},'
+                      b'"conditions":[{"syntax":{"classification":"UNEVALUATED","owner_id":"c1",'
+                      b'"raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c93ce'
+                      b'ffce43","role":"CandidateConditionReference","span":{"end":70,"start":54'
+                      b'}}},{"placement":"SELF","syntax":{"classification":"UNEVALUATED","owner_'
+                      b'id":"c1","raw_sha256":"197f928f5283ae488812c45657fff9b6554217c45c27821ea'
+                      b'20f26401989ca8f","role":"CandidateConditionReference","span":{"end":113,'
+                      b'"start":101}}}],"declaration":{"context_sha256":"904ae859f60da19992489a9'
+                      b'c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"st'
+                      b'art":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"element_'
+                      b'path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f5'
+                      b'4e2a243ac4f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end'
+                      b'":123,"start":87}},"occurrence_id":"o1","rid":"synthetic-rid","source_id'
+                      b'":"s1"},"duplicate_group":"P","text":{"classification":"UNEVALUATED","ow'
+                      b'ner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19a'
+                      b'd006a77cfe7dbaad52c","role":"CandidateTextReference","span":{"end":119,"'
+                      b'start":115}}},{"branch":"Otherwise","choose_context":{"end":251,"start":'
+                      b'29},"conditions":[{"placement":"SELF","syntax":{"classification":"UNEVAL'
+                      b'UATED","owner_id":"c2","raw_sha256":"606f45853bc12c44e0ea99dda0850655ec1'
+                      b'1d2f52785920e53882af58ca961d4","role":"CandidateConditionReference","spa'
+                      b'n":{"end":202,"start":186}}}],"declaration":{"context_sha256":"904ae859f'
+                      b'60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":'
+                      b'{"end":331,"start":0},"id":"c2","kind":"CandidateDeclarationRef","locati'
+                      b'on":{"element_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element_s'
+                      b'ha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e'
+                      b'","span":{"end":214,"start":172}},"occurrence_id":"o1","rid":"synthetic-'
+                      b'rid","source_id":"s1"},"duplicate_group":"P","text":{"classification":"U'
+                      b'NEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67a4a017c8da8ab95682c'
+                      b'cb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTextReference","spa'
+                      b'n":{"end":210,"start":204}}}],"carriers":[{"artifact":{"buffer_id":"fixt'
+                      b'ure/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eac'
+                      b'c4e567c908606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRAN'
+                      b'TED","declared_role":"source-set-ledger","kind":"UnverifiedCarrierRef","'
+                      b'producer":null,"proof":"UNVERIFIED","verifier":null}],"evidence":[{"arti'
+                      b'fact":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"s'
+                      b'ha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac406585f0'
+                      b'"},"id":"e1","prerequisites":[]}],"kind":"cm-source-reference-v2","occur'
+                      b'rence":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a9'
+                      b'1d5250d9985c6e15da","context_span":{"end":331,"start":0},"id":"o1","kind'
+                      b'":"OccurrenceRef","location":{"element_path":[0,1],"namespace":"urn:fixt'
+                      b'ure","raw_element_sha256":"9fde177a94fe48c51450b75f87e9fe235924ce81c17fd'
+                      b'87029f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence_id":"o1'
+                      b'","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"classifi'
+                      b'cation":"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597450f61ae'
+                      b'971d279b8290d09e5068db443b0d0b71d8d7608","role":"ProjectExpression","spa'
+                      b'n":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35b6f87552e7712fbd'
+                      b'60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null,"producer'
+                      b'_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_claim":"FIX'
+                      b'TURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid":"synth'
+                      b'etic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"Artifa'
+                      b'ctRef","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf'
+                      b'82a91d5250d9985c6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c'
+                      b'1","syntax":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256"'
+                      b':"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","rol'
+                      b'e":"CandidateTextReference","span":{"end":119,"start":115}},"to_id":"c1"'
+                      b'}],"state":{"actual_value":null,"admission":"REFUSED","authority":"NOT_G'
+                      b'RANTED","evaluation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"R'
+                      b'EFUSED","runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'self-moved-to-ancestor': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":'
+                           b'29},"conditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"'
+                           b'classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"7a7476eb'
+                           b'27cde3bcb619b586040901ec914e84e67bb52903513d9c93ceffce43","role":"Ca'
+                           b'ndidateConditionReference","span":{"end":70,"start":54}}},{"placemen'
+                           b't":"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c1","'
+                           b'raw_sha256":"7a7476eb27cde3bcb619b586040901ec914e84e67bb52903513d9c9'
+                           b'3ceffce43","role":"CandidateConditionReference","span":{"end":70,"st'
+                           b'art":54}}}],"declaration":{"context_sha256":"904ae859f60da19992489a9'
+                           b'c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331'
+                           b',"start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"'
+                           b'element_path":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha'
+                           b'256":"19c8f54e2a243ac4f373b4387c532a117e6f266a9d48ceff55b050d9e0d32d'
+                           b'd4","span":{"end":123,"start":87}},"occurrence_id":"o1","rid":"synth'
+                           b'etic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classific'
+                           b'ation":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9'
+                           b'f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTe'
+                           b'xtReference","span":{"end":119,"start":115}}},{"branch":"Otherwise",'
+                           b'"choose_context":{"end":251,"start":29},"conditions":[{"placement":"'
+                           b'SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c2","raw_'
+                           b'sha256":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca'
+                           b'961d4","role":"CandidateConditionReference","span":{"end":202,"start'
+                           b'":186}}}],"declaration":{"context_sha256":"904ae859f60da19992489a9c3'
+                           b'1749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"'
+                           b'start":0},"id":"c2","kind":"CandidateDeclarationRef","location":{"el'
+                           b'ement_path":[0,0,1,0,0],"namespace":"urn:fixture","raw_element_sha25'
+                           b'6":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85b07ea23f218b7e'
+                           b'","span":{"end":214,"start":172}},"occurrence_id":"o1","rid":"synthe'
+                           b'tic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classifica'
+                           b'tion":"UNEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67a4a017c'
+                           b'8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTex'
+                           b'tReference","span":{"end":210,"start":204}}}],"carriers":[{"artifact'
+                           b'":{"buffer_id":"fixture/ledger","kind":"ArtifactRef","length":102,"s'
+                           b'ha256":"07ec832f78796eacc4e567c908606e9317ef8397254be173a6da91ac4065'
+                           b'85f0"},"authority":"NOT_GRANTED","declared_role":"source-set-ledger"'
+                           b',"kind":"UnverifiedCarrierRef","producer":null,"proof":"UNVERIFIED",'
+                           b'"verifier":null}],"evidence":[{"artifact":{"buffer_id":"fixture/ledg'
+                           b'er","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e5'
+                           b'67c908606e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequisi'
+                           b'tes":[]}],"kind":"cm-source-reference-v2","occurrence":{"context_sha'
+                           b'256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15'
+                           b'da","context_span":{"end":331,"start":0},"id":"o1","kind":"Occurrenc'
+                           b'eRef","location":{"element_path":[0,1],"namespace":"urn:fixture","ra'
+                           b'w_element_sha256":"9fde177a94fe48c51450b75f87e9fe235924ce81c17fd8702'
+                           b'9f8bfd88e56e943","span":{"end":321,"start":251}},"occurrence_id":"o1'
+                           b'","rid":"synthetic-rid","source_id":"s1"},"opaque_expression":{"clas'
+                           b'sification":"OPAQUE","owner_id":"o1","raw_sha256":"0df56af1860f59597'
+                           b'450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"ProjectExpr'
+                           b'ession","span":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35'
+                           b'b6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_rec'
+                           b'eipt":null,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source'
+                           b'":{"identity_claim":"FIXTURE_SUPPLIED","kind":"SourceRef","provenanc'
+                           b'e":"UNVERIFIED","rid":"synthetic-rid","source_artifact":{"buffer_id"'
+                           b':"fixture/source","kind":"ArtifactRef","length":331,"sha256":"904ae8'
+                           b'59f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da"},"source'
+                           b'_id":"s1"},"source_edges":[{"from_id":"c1","syntax":{"classification'
+                           b'":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9643f9f8a3b'
+                           b'c545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextRef'
+                           b'erence","span":{"end":119,"start":115}},"to_id":"c1"}],"state":{"act'
+                           b'ual_value":null,"admission":"REFUSED","authority":"NOT_GRANTED","eva'
+                           b'luation":"NOT_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED",'
+                           b'"runtime_pin":null,"winner":null},"verifier_registry":[]}',
+ 'uint-2147483647': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"con'
+                    b'ditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":'
+                    b'"UNEVALUATED","owner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec'
+                    b'914e84e67bb52903513d9c93ceffce43","role":"CandidateConditionReference","span'
+                    b'":{"end":70,"start":54}}},{"placement":"SELF","syntax":{"classification":"UN'
+                    b'EVALUATED","owner_id":"c1","raw_sha256":"197f928f5283ae488812c45657fff9b6554'
+                    b'217c45c27821ea20f26401989ca8f","role":"CandidateConditionReference","span":{'
+                    b'"end":113,"start":101}}}],"declaration":{"context_sha256":"904ae859f60da1999'
+                    b'2489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"'
+                    b'start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"element_pa'
+                    b'th":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a24'
+                    b'3ac4f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"sta'
+                    b'rt":87}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"dupli'
+                    b'cate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c1","raw_'
+                    b'sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","'
+                    b'role":"CandidateTextReference","span":{"end":119,"start":115}}},{"branch":"O'
+                    b'therwise","choose_context":{"end":251,"start":29},"conditions":[{"placement"'
+                    b':"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c2","raw_sha256'
+                    b'":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca961d4","role":'
+                    b'"CandidateConditionReference","span":{"end":202,"start":186}}}],"declaration'
+                    b'":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+                    b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateD'
+                    b'eclarationRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixtu'
+                    b're","raw_element_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85'
+                    b'b07ea23f218b7e","span":{"end":214,"start":172}},"occurrence_id":"o1","rid":"'
+                    b'synthetic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classificati'
+                    b'on":"UNEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67a4a017c8da8ab9568'
+                    b'2ccb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTextReference","span"'
+                    b':{"end":210,"start":204}}}],"carriers":[{"artifact":{"buffer_id":"fixture/le'
+                    b'dger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908'
+                    b'606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","declared'
+                    b'_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"pr'
+                    b'oof":"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fi'
+                    b'xture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4'
+                    b'e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequisites":['
+                    b']}],"kind":"cm-source-reference-v2","occurrence":{"context_sha256":"904ae859'
+                    b'f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"e'
+                    b'nd":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"element_pat'
+                    b'h":[0,2147483647],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94'
+                    b'fe48c51450b75f87e9fe235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"s'
+                    b'tart":251}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"op'
+                    b'aque_expression":{"classification":"OPAQUE","owner_id":"o1","raw_sha256":"0d'
+                    b'f56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"Proj'
+                    b'ectExpression","span":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35b'
+                    b'6f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":nul'
+                    b'l,"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_clai'
+                    b'm":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid":"sy'
+                    b'nthetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"Artifac'
+                    b'tRef","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91'
+                    b'd5250d9985c6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","synta'
+                    b'x":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d'
+                    b'9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateText'
+                    b'Reference","span":{"end":119,"start":115}},"to_id":"c1"}],"state":{"actual_v'
+                    b'alue":null,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT'
+                    b'_EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin":null,"w'
+                    b'inner":null},"verifier_registry":[]}',
+ 'uint-999999999': b'{"candidates":[{"branch":"When","choose_context":{"end":251,"start":29},"con'
+                   b'ditions":[{"placement":"ANCESTOR_BEFORE_ELEMENT","syntax":{"classification":'
+                   b'"UNEVALUATED","owner_id":"c1","raw_sha256":"7a7476eb27cde3bcb619b586040901ec'
+                   b'914e84e67bb52903513d9c93ceffce43","role":"CandidateConditionReference","span'
+                   b'":{"end":70,"start":54}}},{"placement":"SELF","syntax":{"classification":"UN'
+                   b'EVALUATED","owner_id":"c1","raw_sha256":"197f928f5283ae488812c45657fff9b6554'
+                   b'217c45c27821ea20f26401989ca8f","role":"CandidateConditionReference","span":{'
+                   b'"end":113,"start":101}}}],"declaration":{"context_sha256":"904ae859f60da1999'
+                   b'2489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"end":331,"'
+                   b'start":0},"id":"c1","kind":"CandidateDeclarationRef","location":{"element_pa'
+                   b'th":[0,0,0,0,0],"namespace":"urn:fixture","raw_element_sha256":"19c8f54e2a24'
+                   b'3ac4f373b4387c532a117e6f266a9d48ceff55b050d9e0d32dd4","span":{"end":123,"sta'
+                   b'rt":87}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"dupli'
+                   b'cate_group":"P","text":{"classification":"UNEVALUATED","owner_id":"c1","raw_'
+                   b'sha256":"cc0daf4507d9643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","'
+                   b'role":"CandidateTextReference","span":{"end":119,"start":115}}},{"branch":"O'
+                   b'therwise","choose_context":{"end":251,"start":29},"conditions":[{"placement"'
+                   b':"SELF","syntax":{"classification":"UNEVALUATED","owner_id":"c2","raw_sha256'
+                   b'":"606f45853bc12c44e0ea99dda0850655ec11d2f52785920e53882af58ca961d4","role":'
+                   b'"CandidateConditionReference","span":{"end":202,"start":186}}}],"declaration'
+                   b'":{"context_sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d5250d99'
+                   b'85c6e15da","context_span":{"end":331,"start":0},"id":"c2","kind":"CandidateD'
+                   b'eclarationRef","location":{"element_path":[0,0,1,0,0],"namespace":"urn:fixtu'
+                   b're","raw_element_sha256":"3051a2f4aad62add34cdad9381e5ee8ac94f9737da0cd96c85'
+                   b'b07ea23f218b7e","span":{"end":214,"start":172}},"occurrence_id":"o1","rid":"'
+                   b'synthetic-rid","source_id":"s1"},"duplicate_group":"P","text":{"classificati'
+                   b'on":"UNEVALUATED","owner_id":"c2","raw_sha256":"16367aacb67a4a017c8da8ab9568'
+                   b'2ccb390863780f7114dda0a0e0c55644c7c4","role":"CandidateTextReference","span"'
+                   b':{"end":210,"start":204}}}],"carriers":[{"artifact":{"buffer_id":"fixture/le'
+                   b'dger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4e567c908'
+                   b'606e9317ef8397254be173a6da91ac406585f0"},"authority":"NOT_GRANTED","declared'
+                   b'_role":"source-set-ledger","kind":"UnverifiedCarrierRef","producer":null,"pr'
+                   b'oof":"UNVERIFIED","verifier":null}],"evidence":[{"artifact":{"buffer_id":"fi'
+                   b'xture/ledger","kind":"ArtifactRef","length":102,"sha256":"07ec832f78796eacc4'
+                   b'e567c908606e9317ef8397254be173a6da91ac406585f0"},"id":"e1","prerequisites":['
+                   b']}],"kind":"cm-source-reference-v2","occurrence":{"context_sha256":"904ae859'
+                   b'f60da19992489a9c31749272e59801b4cf82a91d5250d9985c6e15da","context_span":{"e'
+                   b'nd":331,"start":0},"id":"o1","kind":"OccurrenceRef","location":{"element_pat'
+                   b'h":[0,999999999],"namespace":"urn:fixture","raw_element_sha256":"9fde177a94f'
+                   b'e48c51450b75f87e9fe235924ce81c17fd87029f8bfd88e56e943","span":{"end":321,"st'
+                   b'art":251}},"occurrence_id":"o1","rid":"synthetic-rid","source_id":"s1"},"opa'
+                   b'que_expression":{"classification":"OPAQUE","owner_id":"o1","raw_sha256":"0df'
+                   b'56af1860f59597450f61ae971d279b8290d09e5068db443b0d0b71d8d7608","role":"Proje'
+                   b'ctExpression","span":{"end":293,"start":268}},"policy_sha256":"f41e15f0a35b6'
+                   b'f87552e7712fbd60e510779a78f4dce076c8884e0b35e8a3f2c","producer_receipt":null'
+                   b',"producer_registry":null,"scope":"SYNTHETIC_ONLY","source":{"identity_claim'
+                   b'":"FIXTURE_SUPPLIED","kind":"SourceRef","provenance":"UNVERIFIED","rid":"syn'
+                   b'thetic-rid","source_artifact":{"buffer_id":"fixture/source","kind":"Artifact'
+                   b'Ref","length":331,"sha256":"904ae859f60da19992489a9c31749272e59801b4cf82a91d'
+                   b'5250d9985c6e15da"},"source_id":"s1"},"source_edges":[{"from_id":"c1","syntax'
+                   b'":{"classification":"UNEVALUATED","owner_id":"c1","raw_sha256":"cc0daf4507d9'
+                   b'643f9f8a3bc545132558e9dcf38a9f19ad006a77cfe7dbaad52c","role":"CandidateTextR'
+                   b'eference","span":{"end":119,"start":115}},"to_id":"c1"}],"state":{"actual_va'
+                   b'lue":null,"admission":"REFUSED","authority":"NOT_GRANTED","evaluation":"NOT_'
+                   b'EVALUATED","proof":"UNVERIFIED","readiness":"REFUSED","runtime_pin":null,"wi'
+                   b'nner":null},"verifier_registry":[]}'}
+BUFFERS = (('fixture/source', SOURCE), ('fixture/ledger', LEDGER))
+
+
+def wire(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':')).encode('ascii')
+
+
+class BoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.e = json.loads(POSITIVE)
+
+    def result(self, data=POSITIVE, buffers=BUFFERS, code='OK_STATIC', module=subject):
+        result = module.check(data, buffers)
+        self.assertEqual(result, {'code': code, 'status': 'STATIC_REFERENCES_UNQUALIFIED_ONLY'
+                                 if code == 'OK_STATIC' else 'REFUSED',
+                                 'state': subject._STATE})
+        return result
+
+    def mutated(self, code):
+        return self.result(wire(self.e), code=code)
+
+    def test_embedded_normative_identities(self):
+        schema = dict(subject._SCHEMA_METADATA, definitions=subject._SCHEMA)
+        self.assertEqual(hashlib.sha256(wire(schema)).hexdigest(), subject._SCHEMA_SHA256)
+        self.assertEqual(hashlib.sha256(wire(subject._POLICY)).hexdigest(), subject._POLICY_SHA256)
+
+    def test_positive_is_only_unqualified_and_result_has_no_shared_state(self):
+        result = self.result()
+        result['state']['admission'] = 'FORGED'
+        self.result()
+        self.assertEqual(hashlib.sha256(POSITIVE).hexdigest(),
+                         'dd6451967293b1b3441249c25fba1c2085b6b36451901bc468016fceafa30ed7')
+        self.assertEqual(len(self.e['candidates']), 2)
+
+    def test_exact_api_without_protocol_invocation(self):
+        class Trap:
+            def __iter__(self):
+                raise AssertionError('iterator called')
+            def __repr__(self):
+                raise AssertionError('repr called')
+        class Bytes(bytes):
+            pass
+        class Tuple(tuple):
+            pass
+        class Str(str):
+            pass
+        for data, buffers in [(Trap(), BUFFERS), (Bytes(POSITIVE), BUFFERS),
+                              (POSITIVE, Trap()), (POSITIVE, list(BUFFERS)),
+                              (POSITIVE, Tuple(BUFFERS)), (POSITIVE, (Trap(),)),
+                              (POSITIVE, ((Str('fixture/source'), SOURCE),)),
+                              (POSITIVE, (('fixture/source', Bytes(SOURCE)),))]:
+            with self.subTest(data_type=type(data), buffer_type=type(buffers)):
+                self.result(data, buffers, 'API_TYPE')
+        with self.assertRaises(TypeError):
+            subject.check(envelope_bytes=POSITIVE, supplied=BUFFERS)
+        with self.assertRaises(TypeError):
+            subject.check(POSITIVE, BUFFERS, None)
+
+    def test_buffers_closed_and_per_call(self):
+        self.result(buffers=BUFFERS + (BUFFERS[0],), code='ID_BINDING')
+        self.result(buffers=BUFFERS[:1], code='ARTIFACT')
+        self.result(buffers=BUFFERS + (('unused', b'x'),), code='ARTIFACT')
+        self.result(buffers=(('fixture/source', SOURCE.replace(b'Project', b'project')), BUFFERS[1]),
+                    code='ARTIFACT')
+        self.result()
+        self.result(buffers=BUFFERS * 3, code='INPUT_CAP')
+        self.result(buffers=(('fixture/source', b'x' * 8193),), code='INPUT_CAP')
+        self.result(b' ' * 16385, code='INPUT_CAP')
+
+    def test_precedence_decoded_duplicate_unknown_and_incompatible_value(self):
+        self.result(b'{"kind":"cm-source-reference-v2","k\\u0069nd": INVALID}',
+                    code='DUPLICATE_KEY')
+        self.result(b'{"unknown": INVALID}', code='FIELDS')
+        self.result(b'{"kind":{"unknown": INVALID}}', code='TYPE')
+        self.result(b'{}', code='FIELDS')
+        self.result(POSITIVE + b' true', code='SYNTAX')
+
+    def test_lexical_numbers_and_bool(self):
+        marker = b'"element_path":[0,0,0,0,0]'
+        self.assertIn(marker, POSITIVE)
+        for token, code in [(b'true', 'TYPE'), (b'false', 'TYPE'), (b'01', 'INTEGER'),
+                            (b'-1', 'INTEGER'), (b'1.0', 'INTEGER'), (b'1e0', 'INTEGER'),
+                            (b'2147483648', 'INTEGER'), (b'10000000000', 'INTEGER')]:
+            self.result(POSITIVE.replace(marker, b'"element_path":[0,' + token + b']', 1), code=code)
+        for name in ['uint-999999999', 'uint-2147483647']:
+            self.result(VECTORS[name], code='OK_STATIC')
+
+    def test_escapes_ascii_and_all_truncated_prefixes(self):
+        self.result(POSITIVE.replace(b'"kind"', b'"k\\u0069nd"', 1))
+        for raw in [b'\\/', b'\\n', b'\\u001f', b'\\u007f', b'\\ud800']:
+            self.result(b'{"kind":"' + raw + b'"}', code='STRING')
+        self.result(b'{"kind":"\xff"}', code='SYNTAX')
+        for end in range(len(POSITIVE)):
+            self.assertNotEqual(subject.check(POSITIVE[:end], BUFFERS)['code'], 'OK_STATIC')
+
+    def test_fixed_tags_states_and_receipts(self):
+        for key in self.e['state']:
+            e = copy.deepcopy(self.e)
+            e['state'][key] = 'FORGED' if e['state'][key] is not None else {}
+            code = 'CONST' if self.e['state'][key] is not None else 'TYPE'
+            self.result(wire(e), code=code)
+        self.e['producer_receipt'] = {}
+        self.mutated('TYPE')
+        self.e = json.loads(POSITIVE)
+        self.e['source']['kind'] = 'ArtifactRef'
+        self.mutated('CONST')
+
+    def test_placement_and_whole_request_empty_regressions(self):
+        for name, code in [('self-moved-to-ancestor', 'RAW_BINDING'),
+                           ('ancestor-moved-inside-element', 'RAW_BINDING'),
+                           ('placement-missing', 'FIELDS'),
+                           ('placement-inferred-auto-forbidden', 'CONST')]:
+            self.result(VECTORS[name], code=code)
+        self.assertEqual(len(EMPTY_SOURCE), 327)
+        self.assertEqual(len(json.loads(EMPTY)['candidates']), 2)
+        self.result(EMPTY, (('fixture/source', EMPTY_SOURCE), BUFFERS[1]), 'NARROW_SCOPE')
+        self.e['candidates'][0]['text']['span']['end'] = self.e['candidates'][0]['text']['span']['start']
+        self.e['candidates'][0]['text']['raw_sha256'] = '0' * 64
+        self.mutated('NARROW_SCOPE')
+
+    def test_identity_geometry_role_and_hash_mutations(self):
+        edits = [('rid', 'wrong', 'CONST'), ('source_id', 'wrong', 'ID_BINDING'),
+                 ('kind', 'CandidateDeclarationRef', 'ID_BINDING')]
+        for key, value, code in edits:
+            e = copy.deepcopy(self.e)
+            e['occurrence'][key] = value
+            self.result(wire(e), code=code)
+        for key, value in [('owner_id', 'other'), ('role', 'ProjectExpression'),
+                           ('raw_sha256', '0' * 64)]:
+            e = copy.deepcopy(self.e)
+            e['candidates'][0]['text'][key] = value
+            self.result(wire(e), code='RAW_BINDING')
+        for span in [{'start': 2, 'end': 1}, {'start': 999, 'end': 1000}]:
+            e = copy.deepcopy(self.e)
+            e['candidates'][0]['text']['span'] = span
+            self.result(wire(e), code='RAW_BINDING')
+
+    def test_condition_edge_linkage_multiplicity_and_source_cycles(self):
+        c = self.e['candidates'][0]
+        cid = c['declaration']['id']
+        self.e['source_edges'] = [{'from_id': cid, 'to_id': cid,
+                                   'syntax': copy.deepcopy(c['conditions'][0]['syntax'])}]
+        self.mutated('OK_STATIC')
+        self.e['source_edges'][0]['syntax']['classification'] = 'UNEVALUATED' if c['conditions'][0]['syntax']['classification'] == 'OPAQUE' else 'OPAQUE'
+        self.mutated('RAW_BINDING')
+        self.e['source_edges'] = []
+        c['conditions'] = [copy.deepcopy(c['conditions'][0])] * 4
+        self.mutated('OK_STATIC')
+        c['conditions'].append(copy.deepcopy(c['conditions'][0]))
+        self.mutated('NARROW_SCOPE')
+
+    def test_graph_roots_memo_cycles_and_prescan(self):
+        for name, code in [('chain3', 'OK_STATIC'), ('chain4', 'OK_STATIC'),
+                           ('diamond4', 'OK_STATIC'), ('cycle', 'EVIDENCE_CYCLE'),
+                           ('nodes5', 'NARROW_SCOPE'), ('edges5', 'REFERENCE_CAP')]:
+            self.result(VECTORS[name], code=code)
+        node = self.e['evidence'][0]
+        node['prerequisites'] = ['missing']
+        self.mutated('REFERENCE')
+        node['prerequisites'] = [node['id'], node['id']]
+        self.mutated('REFERENCE')
+        node['prerequisites'] = []
+        self.e['evidence'].append(copy.deepcopy(node))
+        self.mutated('ID_BINDING')
+
+    def test_public_string_array_and_wire_caps(self):
+        for n in (511, 512, 513):
+            self.e['occurrence']['location']['namespace'] = 'a' * n
+            self.mutated('JSON_CAP' if n == 513 else 'OK_STATIC')
+        self.e = json.loads(POSITIVE)
+        for n in (7, 8, 9):
+            self.e['occurrence']['location']['element_path'] = [0] * n
+            self.mutated('JSON_CAP' if n == 9 else 'OK_STATIC')
+        for n in (16383, 16384, 16385):
+            self.result(POSITIVE + b' ' * (n - len(POSITIVE)),
+                        code='INPUT_CAP' if n == 16385 else 'OK_STATIC')
+        for n in (8191, 8192, 8193):
+            self.result(VECTORS[f'aggregate-strings-{n}'],
+                        code='JSON_CAP' if n == 8193 else 'NARROW_SCOPE')
+
+    def test_full_hash_envelopes_reserve_whole_operation(self):
+        for n in (65535, 65536, 65537):
+            self.result(VECTORS[f'hash-envelope-{n}'],
+                        (('fixture/source', b'R' * 8192), BUFFERS[1]),
+                        'HASH_CAP' if n == 65537 else 'OK_STATIC')
+
+    def test_internal_faults_deadline_cancellation_and_no_partial_acceptance(self):
+        for error in [RuntimeError('secret'), MemoryError(), KeyboardInterrupt(), SystemExit()]:
+            with mock.patch.object(subject._hashlib, 'sha256', side_effect=error):
+                if isinstance(error, RuntimeError):
+                    self.result(code='INTERNAL_ERROR')
+                else:
+                    with self.assertRaises(type(error)):
+                        subject.check(POSITIVE, BUFFERS)
+        with mock.patch.object(subject._time, 'monotonic', side_effect=[0, 0.250]):
+            self.result(code='DEADLINE')
+        # Every successful checkpoint becomes a refusal when interrupted there.
+        calls = 0
+        def count():
+            nonlocal calls
+            calls += 1
+            return 0
+        with mock.patch.object(subject._time, 'monotonic', side_effect=count):
+            self.result()
+        for point in (2, calls // 3, calls // 2, calls - 1, calls):
+            counter = 0
+            def expire():
+                nonlocal counter
+                counter += 1
+                return 0.250 if counter >= point else 0
+            with mock.patch.object(subject._time, 'monotonic', side_effect=expire):
+                self.result(code='DEADLINE')
+
+    def test_no_io_or_evaluation_during_public_calls(self):
+        with mock.patch('builtins.open', side_effect=AssertionError('open')), \
+             mock.patch.object(socket, 'socket', side_effect=AssertionError('socket')), \
+             mock.patch.object(subprocess, 'Popen', side_effect=AssertionError('process')), \
+             mock.patch('builtins.eval', side_effect=AssertionError('eval')):
+            self.result()
+            self.result(b'{"unknown": null}', code='FIELDS')
+
+    def test_bounded_wire_fuzz_never_escalates_or_leaks(self):
+        randomizer = random.Random(14)
+        for _ in range(250):
+            data = bytearray(POSITIVE)
+            for _ in range(randomizer.randrange(1, 5)):
+                data[randomizer.randrange(len(data))] = randomizer.randrange(256)
+            result = subject.check(bytes(data), BUFFERS)
+            self.assertEqual(result['state'], subject._STATE)
+            self.assertEqual(set(result), {'code', 'status', 'state'})
+
+
+
+
+class ResourceTests(unittest.TestCase):
+    setUp = BoundaryTests.setUp
+    result = BoundaryTests.result
+    mutated = BoundaryTests.mutated
+    # Separate tests below use the same public fixture/assertion helpers.
+    def test_equal_buffers_aggregate_and_input_boundaries(self):
+        for count in (3, 4):
+            e = json.loads(POSITIVE)
+            buffers = list(BUFFERS)
+            for index in range(2, count):
+                key = f'equal/{index}'
+                buffers.append((key, LEDGER))
+                node = copy.deepcopy(e['evidence'][0])
+                node['id'] = f'e{index}'
+                node['artifact']['buffer_id'] = key
+                e['evidence'].append(node)
+            self.result(wire(e), tuple(buffers))
+        for total in (16383, 16384, 16385):
+            e = json.loads(POSITIVE)
+            source = SOURCE + b'X' * (8192 - len(SOURCE))
+            ledger = b'L' * (total - 8192 if total <= 16384 else 8192)
+            supplied = (('fixture/source', source), ('fixture/ledger', ledger))
+            e['source']['source_artifact'].update(length=len(source), sha256=hashlib.sha256(source).hexdigest())
+            for artifact in [e['carriers'][0]['artifact'], e['evidence'][0]['artifact']]:
+                artifact.update(length=len(ledger), sha256=hashlib.sha256(ledger).hexdigest())
+            if total == 16385:
+                supplied += (('extra', b'x'),)
+                self.result(wire(e), supplied, 'INPUT_CAP')
+            else:
+                for size in (16383, 16384):
+                    data = wire(e)
+                    self.result(data + b' ' * (size - len(data)), supplied)
+
+    def test_wrong_repeated_range_uses_computed_digest_without_rehashing(self):
+        operations = []
+        real_digest = subject._Budget.digest
+
+        def observe(budget, data, start=0, end=None):
+            operations.append((data, start, len(data) if end is None else end))
+            return real_digest(budget, data, start, end)
+
+        self.e['candidates'][1]['declaration']['context_sha256'] = '0' * 64
+        with mock.patch.object(subject._Budget, 'digest', observe):
+            self.mutated('RAW_BINDING')
+        # One whole-buffer hash and one range hash, even when the later assertion differs.
+        self.assertEqual(sum(data == SOURCE and start == 0 and end == len(SOURCE)
+                             for data, start, end in operations), 2)
+
+    def test_wrong_repeated_range_refuses_binding_before_unneeded_hash_reservation(self):
+        e = json.loads(VECTORS['hash-envelope-65536'])
+        repeated = copy.deepcopy(e['candidates'][0]['conditions'][0])
+        repeated['syntax']['owner_id'] = e['candidates'][1]['declaration']['id']
+        repeated['syntax']['raw_sha256'] = '0' * 64
+        e['candidates'][1]['conditions'].append(repeated)
+        self.result(wire(e), (('fixture/source', b'R' * 8192), BUFFERS[1]), 'RAW_BINDING')
+
+    def test_hash_chunks_alias_assertions_and_interrupted_cache(self):
+        updates = []
+        real_hash = hashlib.sha256
+        class Observer:
+            def __init__(self):
+                self.inner = real_hash()
+            def update(self, data):
+                updates.append(len(data))
+                self.inner.update(data)
+            def hexdigest(self):
+                return self.inner.hexdigest()
+        e = json.loads(VECTORS['hash-envelope-65536'])
+        with mock.patch.object(subject._hashlib, 'sha256', side_effect=Observer):
+            self.result(wire(e), (('fixture/source', b'R' * 8192), BUFFERS[1]))
+        self.assertLessEqual(max(updates), 1024)
+        self.assertIn(1, updates)
+        # Repeated context is already memoized, but its later assertion must be checked.
+        self.e['candidates'][1]['declaration']['context_sha256'] = '0' * 64
+        self.mutated('RAW_BINDING')
+        self.result()
+        budget = subject._Budget()
+        budget.hashed = 65536
+        with mock.patch.object(subject._hashlib, 'sha256', side_effect=AssertionError('must reserve first')):
+            with self.assertRaises(subject._Refusal) as caught:
+                budget.digest(b'x')
+        self.assertEqual(caught.exception.args, ('HASH_CAP',))
+        # Defense-kernel probes, not API-valid exhausted-counter claims.
+        budget = subject._Budget()
+        budget.work = 262144
+        with self.assertRaises(subject._Refusal) as caught:
+            budget.charge()
+        self.assertEqual(caught.exception.args, ('WORK',))
+        with self.assertRaises(subject._Refusal):
+            subject._canonical('x', subject._Budget(), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
