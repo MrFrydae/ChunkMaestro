@@ -274,16 +274,17 @@ def sdk_observation(sdk_root, relative, budget):
 def command(argv, budget, output_limit=2 * 1024 * 1024):
     """Fixed caller argv; no shell, inherited environment or library execution."""
     budget.check()
+    data = bytearray()
+    selector = None
+    first = None
+    cleanup = []
+    result = None
     process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'},
                                cwd='/', start_new_session=True)
-    data = bytearray()
-    selector = selectors.DefaultSelector()
-    selector.register(process.stdout, selectors.EVENT_READ)
-    first = None
-    cleanup = None
-    result = None
     try:
+        selector = selectors.DefaultSelector()
+        selector.register(process.stdout, selectors.EVENT_READ)
         until = min(budget.until, time.monotonic() + 10)
         while selector.get_map():
             if time.monotonic() >= until:
@@ -303,18 +304,27 @@ def command(argv, budget, output_limit=2 * 1024 * 1024):
     except BaseException as error:
         first = error
     finally:
-        selector.close()
-        process.stdout.close()
+        # Each resource has one cleanup attempt. A failure or interruption in
+        # one attempt must not bypass child termination, reaping or other closes.
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        except OSError as error:
-            cleanup = str(error)
+        except BaseException as error:
+            cleanup.append('child group termination: ' + type(error).__name__ + ': ' + str(error))
         try:
             process.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            cleanup = 'child termination unconfirmed'
+        except BaseException as error:
+            cleanup.append('child termination unconfirmed: ' + type(error).__name__ + ': ' + str(error))
+        if selector is not None:
+            try:
+                selector.close()
+            except BaseException as error:
+                cleanup.append('selector close: ' + type(error).__name__ + ': ' + str(error))
+        try:
+            process.stdout.close()
+        except BaseException as error:
+            cleanup.append('stdout close: ' + type(error).__name__ + ': ' + str(error))
     raw_output = bytes(data[:output_limit])
     try:
         output = raw_output.decode('utf-8', 'strict')
@@ -328,9 +338,9 @@ def command(argv, budget, output_limit=2 * 1024 * 1024):
                 'output_bytes_base64': base64.b64encode(raw_output).decode('ascii'),
                 'output_truncated': len(data) > output_limit,
                 'decoding_failure': decoding_failure,
-                'first_failure': str(first) if first is not None else None,
-                'cleanup_uncertainty': cleanup}
-    if first is not None or cleanup is not None:
+                'first_failure': (str(first) or type(first).__name__) if first is not None else None,
+                'cleanup_uncertainty': '; '.join(cleanup) if cleanup else None}
+    if first is not None or cleanup:
         error = Refusal((str(first) or type(first).__name__) if first is not None else 'command cleanup')
         error.command_evidence = evidence
         raise error from first

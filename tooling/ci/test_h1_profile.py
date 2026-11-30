@@ -404,6 +404,114 @@ class CommandTests(unittest.TestCase):
         self.assertEqual('command exit 37', str(caught.exception))
         self.assertIn('injected cleanup', caught.exception.command_evidence['cleanup_uncertainty'])
 
+    def command_fault(self, phase, exception, script, seconds=5):
+        """Inject after real acquisition/cleanup; always reap our own probe child."""
+        children = []
+        original_spawn = profile.subprocess.Popen
+        original_kill = os.killpg
+        selector = None if phase == 'create' else profile.selectors.DefaultSelector()
+        original_selector_close = None if selector is None else selector.close
+        calls = {'kill': 0, 'wait': 0, 'selector_close': 0, 'stdout_close': 0}
+        with contextlib.ExitStack() as patches:
+            def spawn(*args, **kwargs):
+                child = original_spawn(*args, **kwargs)
+                children.append(child)
+                original_wait = child.wait
+                original_pipe_close = child.stdout.close
+                def wait(*args, **kwargs):
+                    calls['wait'] += 1
+                    result = original_wait(*args, **kwargs)
+                    if phase == 'wait' and calls['wait'] == 2:
+                        raise exception
+                    return result
+                def pipe_close():
+                    calls['stdout_close'] += 1
+                    original_pipe_close()
+                    if phase == 'stdout_close':
+                        raise exception
+                patches.enter_context(mock.patch.object(child, 'wait', side_effect=wait))
+                patches.enter_context(mock.patch.object(child.stdout, 'close', side_effect=pipe_close))
+                return child
+            def kill(pid, number):
+                calls['kill'] += 1
+                try:
+                    original_kill(pid, number)
+                except ProcessLookupError:
+                    if phase != 'kill':
+                        raise
+                if phase == 'kill':
+                    raise exception
+            def selector_close():
+                calls['selector_close'] += 1
+                original_selector_close()
+                if phase == 'selector_close':
+                    raise exception
+            patches.enter_context(mock.patch.object(profile.subprocess, 'Popen', side_effect=spawn))
+            patches.enter_context(mock.patch.object(profile.os, 'killpg', side_effect=kill))
+            if selector is None:
+                patches.enter_context(mock.patch.object(profile.selectors, 'DefaultSelector', side_effect=exception))
+            else:
+                patches.enter_context(mock.patch.object(profile.selectors, 'DefaultSelector', return_value=selector))
+                patches.enter_context(mock.patch.object(selector, 'close', side_effect=selector_close))
+                if phase == 'register':
+                    patches.enter_context(mock.patch.object(selector, 'register', side_effect=exception))
+            try:
+                with self.assertRaises(profile.Refusal) as caught:
+                    profile.command([sys.executable, '-I', '-c', script], profile.Budget(seconds=seconds))
+                self.assertEqual(1, len(children))
+                self.assertIsNotNone(children[0].returncode)
+                self.assertTrue(children[0].stdout.closed)
+                self.assertEqual(1, calls['kill'])
+                self.assertGreaterEqual(calls['wait'], 1)
+                self.assertEqual(0 if selector is None else 1, calls['selector_close'])
+                self.assertEqual(1, calls['stdout_close'])
+                return caught.exception.command_evidence
+            finally:
+                # Regression failures must not themselves leak the inert child.
+                for child in children:
+                    if child.poll() is None:
+                        original_kill(child.pid, signal.SIGKILL)
+                    original_spawn.wait(child, timeout=2)
+                    if not child.stdout.closed:
+                        child.stdout.close()
+                if selector is not None and not calls['selector_close']:
+                    original_selector_close()
+
+    def test_selector_setup_failures_reap_child_and_retain_first_error(self):
+        for phase in ('create', 'register'):
+            for exception in (OSError('selector setup refused'), KeyboardInterrupt()):
+                with self.subTest(phase=phase, exception=type(exception).__name__):
+                    evidence = self.command_fault(phase, exception, 'import time; time.sleep(5)')
+                    self.assertEqual(str(exception) or type(exception).__name__, evidence['first_failure'])
+                    self.assertIsNone(evidence['cleanup_uncertainty'])
+                    self.assertEqual(b'', base64.b64decode(evidence['output_bytes_base64'], validate=True))
+
+    def test_cleanup_errors_and_interruptions_keep_first_exit_and_raw_output(self):
+        for phase in ('kill', 'wait', 'selector_close', 'stdout_close'):
+            for exception in (OSError('cleanup refused'), KeyboardInterrupt('cleanup cancelled')):
+                with self.subTest(phase=phase, exception=type(exception).__name__):
+                    evidence = self.command_fault(phase, exception, 'print("first"); raise SystemExit(37)')
+                    self.assertEqual('command exit 37', evidence['first_failure'])
+                    self.assertEqual(37, evidence['exit'])
+                    self.assertEqual(b'first\n', base64.b64decode(evidence['output_bytes_base64'], validate=True))
+                    self.assertIn(type(exception).__name__, evidence['cleanup_uncertainty'])
+                    self.assertIn(str(exception), evidence['cleanup_uncertainty'])
+
+    def test_selector_close_failure_keeps_original_deadline(self):
+        evidence = self.command_fault('selector_close', OSError('selector close refused'),
+                                      'import time; time.sleep(5)', seconds=0.1)
+        self.assertEqual('command deadline', evidence['first_failure'])
+        self.assertIn('selector close refused', evidence['cleanup_uncertainty'])
+
+    def test_close_uncertainty_never_returns_success(self):
+        for phase in ('selector_close', 'stdout_close'):
+            with self.subTest(phase=phase):
+                evidence = self.command_fault(phase, KeyboardInterrupt('close cancelled'), 'print("complete")')
+                self.assertIsNone(evidence['first_failure'])
+                self.assertEqual(0, evidence['exit'])
+                self.assertEqual('complete\n', evidence['output'])
+                self.assertIn('KeyboardInterrupt', evidence['cleanup_uncertainty'])
+
 
 class RefusalTests(unittest.TestCase):
     def test_oversize_inventory_is_retained_before_refusal(self):

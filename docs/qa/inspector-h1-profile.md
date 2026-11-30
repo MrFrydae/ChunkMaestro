@@ -62,6 +62,11 @@ observed exit status, decoding failure and cleanup uncertainty. Invalid UTF-8
 refuses collection without discarding captured bytes. The package inventory is
 recorded before its row-count check, so an oversized inventory remains evidence
 of the refusal. Base64 is an encoding of the same bounded bytes, not another read.
+Selector setup is protected from the moment a command child is acquired. Group
+termination, reaping, selector closure and stdout closure are attempted separately,
+so a setup or cleanup error cannot skip the remaining cleanup. Each close is
+attempted once; uncertainty refuses success and is retained alongside the first
+command failure and captured output.
 
 Success requires a complete JSON report, exit zero and confirmed supervisor cleanup.
 The only success label is COLLECTED_UNQUALIFIED_PROFILE. Even that label leaves
