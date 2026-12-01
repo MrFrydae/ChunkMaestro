@@ -1,0 +1,94 @@
+{
+  "order": [
+    {
+      "phase": "entry",
+      "codes": [
+        "E_API",
+        "E_CANCELLED",
+        "E_BUFFER_COUNT",
+        "E_BUFFER_ID",
+        "E_BUFFER_SIZE",
+        "E_WIRE_SIZE"
+      ]
+    },
+    {
+      "phase": "scan",
+      "codes": [
+        "E_RESOURCE",
+        "E_ENCODING",
+        "E_JSON",
+        "E_ESCAPE",
+        "E_NUMBER_FORM",
+        "E_UINT",
+        "E_DUPLICATE"
+      ]
+    },
+    {
+      "phase": "typed_shape",
+      "codes": [
+        "E_FIELD",
+        "E_MISSING",
+        "E_TYPE",
+        "E_SHAPE"
+      ]
+    },
+    {
+      "phase": "identity",
+      "codes": [
+        "E_PROFILE",
+        "E_ATTRIBUTION",
+        "E_ROW",
+        "E_ASSIGNMENT"
+      ]
+    },
+    {
+      "phase": "coverage",
+      "codes": [
+        "E_COVERAGE"
+      ]
+    },
+    {
+      "phase": "whole_source",
+      "codes": [
+        "E_SOURCE_DIGEST"
+      ]
+    },
+    {
+      "phase": "bindings",
+      "codes": [
+        "E_SLOT",
+        "E_GEOMETRY",
+        "E_TEXT",
+        "E_SPAN_DIGEST"
+      ]
+    },
+    {
+      "phase": "optional_parent",
+      "codes": [
+        "E_PARENT"
+      ]
+    },
+    {
+      "phase": "canonical",
+      "codes": [
+        "E_RESOURCE"
+      ]
+    },
+    {
+      "phase": "publication",
+      "codes": [
+        "E_OBSERVED"
+      ]
+    }
+  ],
+  "exception_codes": [
+    "E_MEMORY",
+    "E_CANCELLED",
+    "E_INTERNAL"
+  ],
+  "within_entry": "API exact types, cancel, buffer count, pair exact shape/types under E_API, buffer ID, source length, wire length",
+  "shape": "field order ASCII; unknown then missing then type; traverse full shape before constants",
+  "binding_order": "slot array order; id; geometry inequalities then fixed endpoints; text nonempty/length/bytes; digest syntax/lowercase64 and compare every assertion; other singleton comparisons",
+  "scan": "leftmost detection; reservation before growth; no global priority across undiscovered tokens",
+  "all_results_refused": true
+}

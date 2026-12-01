@@ -1,0 +1,1262 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "profile",
+    "scope",
+    "completeness",
+    "source",
+    "attribution",
+    "row",
+    "assignments",
+    "groups",
+    "bindings"
+  ],
+  "properties": {
+    "contract": {
+      "type": "string",
+      "const": "CM.SDK.OBSERVATION.1"
+    },
+    "profile": {
+      "type": "string",
+      "const": "ONE_RETAINED_ROW.1"
+    },
+    "scope": {
+      "type": "string",
+      "const": "SELECTED105_ONLY"
+    },
+    "completeness": {
+      "type": "string",
+      "const": "NOT_CLAIMED"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "buffer",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "buffer": {
+          "type": "string",
+          "const": "source"
+        },
+        "bytes": {
+          "type": "integer",
+          "const": 3969
+        },
+        "sha256": {
+          "type": "string",
+          "const": "e7b0bdb12309142f15fbb751b29f606977a5631097862b0d3635195d8066696a"
+        }
+      },
+      "minProperties": 3,
+      "maxProperties": 3
+    },
+    "attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "rid",
+        "member",
+        "actual_member",
+        "archive_bytes",
+        "archive_sha256",
+        "packet",
+        "packet_manifest_sha256"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "UNVERIFIED"
+        },
+        "rid": {
+          "type": "string",
+          "const": "linux-x64"
+        },
+        "member": {
+          "type": "string",
+          "const": "sdk/10.0.404/Microsoft.Common.targets"
+        },
+        "actual_member": {
+          "type": "string",
+          "const": "./sdk/10.0.404/Microsoft.Common.targets"
+        },
+        "archive_bytes": {
+          "type": "integer",
+          "const": 243138887
+        },
+        "archive_sha256": {
+          "type": "string",
+          "const": "c0610757a818fde4b960d27a0ac421f273068a05dc5ec7abafc01dbf84e9cb4d"
+        },
+        "packet": {
+          "type": "string",
+          "const": "n2-f2-static-graph-author-20261130-sol-11900493"
+        },
+        "packet_manifest_sha256": {
+          "type": "string",
+          "const": "06b83b65c5eb93a96d432f35695a5335fd52366945eaee13697b0f17515f83e2"
+        }
+      },
+      "minProperties": 8,
+      "maxProperties": 8
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "occurrence_id",
+        "claimed_position",
+        "project",
+        "conditions"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "const": 0
+        },
+        "occurrence_id": {
+          "type": "string",
+          "const": "03086c3b98d01d27dddac1908ff6cdafa27fd5988d82054481c58fa2e9776250"
+        },
+        "claimed_position": {
+          "type": "string",
+          "const": "0/7"
+        },
+        "project": {
+          "type": "string",
+          "const": "occurrence.Project"
+        },
+        "conditions": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "owner",
+                "placement",
+                "binding"
+              ],
+              "properties": {
+                "owner": {
+                  "type": "string",
+                  "const": "occurrence"
+                },
+                "placement": {
+                  "type": "string",
+                  "const": "SELF"
+                },
+                "binding": {
+                  "type": "string",
+                  "const": "occurrence.Condition"
+                }
+              },
+              "minProperties": 3,
+              "maxProperties": 3
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        }
+      },
+      "minProperties": 5,
+      "maxProperties": 5
+    },
+    "assignments": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "source_order",
+            "claimed_position",
+            "element",
+            "value",
+            "conditions"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "bfddc391401010cada1d3844e6cd80a84f14d2e0745d8ea580955453fafa5bd8"
+            },
+            "name": {
+              "type": "string",
+              "const": "ImportDirectoryBuildTargets"
+            },
+            "source_order": {
+              "type": "integer",
+              "const": 9
+            },
+            "claimed_position": {
+              "type": "string",
+              "const": "0/4/0"
+            },
+            "element": {
+              "type": "string",
+              "const": "assignment0.element"
+            },
+            "value": {
+              "type": "string",
+              "const": "assignment0.value"
+            },
+            "conditions": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "owner",
+                    "placement",
+                    "binding"
+                  ],
+                  "properties": {
+                    "owner": {
+                      "type": "string",
+                      "const": "assignment0"
+                    },
+                    "placement": {
+                      "type": "string",
+                      "const": "SELF"
+                    },
+                    "binding": {
+                      "type": "string",
+                      "const": "assignment0.Condition"
+                    }
+                  },
+                  "minProperties": 3,
+                  "maxProperties": 3
+                }
+              ],
+              "items": false,
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "minProperties": 7,
+          "maxProperties": 7
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "source_order",
+            "claimed_position",
+            "element",
+            "value",
+            "conditions"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "ce12f1d63b84369d44ef6eda139424b1c4adba21df8dfa06542d5aa752774150"
+            },
+            "name": {
+              "type": "string",
+              "const": "DirectoryBuildTargetsPath"
+            },
+            "source_order": {
+              "type": "integer",
+              "const": 13
+            },
+            "claimed_position": {
+              "type": "string",
+              "const": "0/5/2"
+            },
+            "element": {
+              "type": "string",
+              "const": "assignment1.element"
+            },
+            "value": {
+              "type": "string",
+              "const": "assignment1.value"
+            },
+            "conditions": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "owner",
+                    "placement",
+                    "binding"
+                  ],
+                  "properties": {
+                    "owner": {
+                      "type": "string",
+                      "const": "parent1"
+                    },
+                    "placement": {
+                      "type": "string",
+                      "const": "ANCESTOR"
+                    },
+                    "binding": {
+                      "type": "string",
+                      "const": "parent1.condition"
+                    }
+                  },
+                  "minProperties": 3,
+                  "maxProperties": 3
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "owner",
+                    "placement",
+                    "binding"
+                  ],
+                  "properties": {
+                    "owner": {
+                      "type": "string",
+                      "const": "assignment1"
+                    },
+                    "placement": {
+                      "type": "string",
+                      "const": "SELF"
+                    },
+                    "binding": {
+                      "type": "string",
+                      "const": "assignment1.Condition"
+                    }
+                  },
+                  "minProperties": 3,
+                  "maxProperties": 3
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "minProperties": 7,
+          "maxProperties": 7
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "groups": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "assignment_id",
+            "completeness"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "const": "ImportDirectoryBuildTargets"
+            },
+            "assignment_id": {
+              "type": "string",
+              "const": "bfddc391401010cada1d3844e6cd80a84f14d2e0745d8ea580955453fafa5bd8"
+            },
+            "completeness": {
+              "type": "string",
+              "const": "NOT_CLAIMED"
+            }
+          },
+          "minProperties": 3,
+          "maxProperties": 3
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "assignment_id",
+            "completeness"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "const": "DirectoryBuildTargetsPath"
+            },
+            "assignment_id": {
+              "type": "string",
+              "const": "ce12f1d63b84369d44ef6eda139424b1c4adba21df8dfa06542d5aa752774150"
+            },
+            "completeness": {
+              "type": "string",
+              "const": "NOT_CLAIMED"
+            }
+          },
+          "minProperties": 3,
+          "maxProperties": 3
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "bindings": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "root.context"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 730
+            },
+            "end": {
+              "type": "integer",
+              "const": 3968
+            },
+            "sha256": {
+              "type": "string",
+              "const": "c258fbc42f89c2d14f4f0130db91919099775a05c3cf4b236ffe0ad227a3fbbc"
+            },
+            "text": {
+              "type": "string",
+              "const": "<Project DefaultTargets=\"Build\">\n\n  <PropertyGroup>\n    <CommonTargetsPath>$(MSBuildToolsPath)\\Microsoft.Common.CurrentVersion.targets</CommonTargetsPath>\n  </PropertyGroup>\n\n  <Import Project=\"$(CommonTargetsPath)\" />\n\n  <!--\n      Prepare to import project extensions which usually come from packages.  Package management systems will create a file at:\n          $(MSBuildProjectExtensionsPath)\\$(MSBuildProjectFile).<SomethingUnique>.targets\n\n        Each package management system should use a unique moniker to avoid collisions.  It is a wild-card import so the package\n        management system can write out multiple files but the order of the import is alphabetic because MSBuild sorts the list.\n  -->\n  <PropertyGroup>\n    <!--\n        Don't import project extensions during restore because NuGet restore generates them.  Importing them during restore will embed\n        the pre-restore files in the binary log and then NuGet won't be able to embed the generated one after restore.  If some other\n        project extension mechanism wants to import project extensions during restore, they need to explicitly set ImportProjectExtensionTargets\n    -->\n    <ImportProjectExtensionTargets Condition=\"$([MSBuild]::AreFeaturesEnabled('17.10')) And '$(ImportProjectExtensionTargets)' == '' And '$(MSBuildIsRestoring)' == 'true'\">false</ImportProjectExtensionTargets>\n    \n    <ImportProjectExtensionTargets Condition=\"'$(ImportProjectExtensionTargets)' == ''\">true</ImportProjectExtensionTargets>\n  </PropertyGroup>\n\n  <Import Project=\"$(MSBuildProjectExtensionsPath)$(MSBuildProjectFile).*.targets\" Condition=\"'$(ImportProjectExtensionTargets)' == 'true' and exists('$(MSBuildProjectExtensionsPath)')\" />\n\n  <PropertyGroup>\n    <ImportDirectoryBuildTargets Condition=\"'$(ImportDirectoryBuildTargets)' == ''\">true</ImportDirectoryBuildTargets>\n  </PropertyGroup>\n\n  <!--\n      Determine the path to the directory build targets file if the user did not disable $(ImportDirectoryBuildTargets) and\n      they did not already specify an absolute path to use via $(DirectoryBuildTargetsPath)\n  -->\n  <PropertyGroup Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and '$(DirectoryBuildTargetsPath)' == ''\">\n    <_DirectoryBuildTargetsFile Condition=\"'$(_DirectoryBuildTargetsFile)' == ''\">Directory.Build.targets</_DirectoryBuildTargetsFile>\n    <_DirectoryBuildTargetsBasePath Condition=\"'$(_DirectoryBuildTargetsBasePath)' == ''\">$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), '$(_DirectoryBuildTargetsFile)'))</_DirectoryBuildTargetsBasePath>\n    <DirectoryBuildTargetsPath Condition=\"'$(_DirectoryBuildTargetsBasePath)' != '' and '$(_DirectoryBuildTargetsFile)' != ''\">$([System.IO.Path]::Combine('$(_DirectoryBuildTargetsBasePath)', '$(_DirectoryBuildTargetsFile)'))</DirectoryBuildTargetsPath>\n  </PropertyGroup>\n\n  <Import Project=\"$(CustomBeforeDirectoryBuildTargets)\" Condition=\"'$(CustomBeforeDirectoryBuildTargets)' != ''\" />\n\n  <Import Project=\"$(DirectoryBuildTargetsPath)\" Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and exists('$(DirectoryBuildTargetsPath)')\"/>\n\n  <Import Project=\"$(CustomAfterDirectoryBuildTargets)\" Condition=\"'$(CustomAfterDirectoryBuildTargets)' != ''\" />\n\n</Project>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "occurrence.element"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3694
+            },
+            "end": {
+              "type": "integer",
+              "const": 3840
+            },
+            "sha256": {
+              "type": "string",
+              "const": "a5c7f47b063491b31a91f04ebaaeab5f232ba79c633ff2aeb059524c72440d2a"
+            },
+            "text": {
+              "type": "string",
+              "const": "<Import Project=\"$(DirectoryBuildTargetsPath)\" Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and exists('$(DirectoryBuildTargetsPath)')\"/>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "occurrence.opening"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3694
+            },
+            "end": {
+              "type": "integer",
+              "const": 3840
+            },
+            "sha256": {
+              "type": "string",
+              "const": "a5c7f47b063491b31a91f04ebaaeab5f232ba79c633ff2aeb059524c72440d2a"
+            },
+            "text": {
+              "type": "string",
+              "const": "<Import Project=\"$(DirectoryBuildTargetsPath)\" Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and exists('$(DirectoryBuildTargetsPath)')\"/>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "occurrence.Condition"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3752
+            },
+            "end": {
+              "type": "integer",
+              "const": 3837
+            },
+            "sha256": {
+              "type": "string",
+              "const": "015744d8f3ab45a2ce54ca446d97098dde83e5575bd8b95f11f2ff6968392a72"
+            },
+            "text": {
+              "type": "string",
+              "const": "'$(ImportDirectoryBuildTargets)' == 'true' and exists('$(DirectoryBuildTargetsPath)')"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "occurrence.Project"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3711
+            },
+            "end": {
+              "type": "integer",
+              "const": 3739
+            },
+            "sha256": {
+              "type": "string",
+              "const": "9442265115e154e3f17214f26ac38382b2bd178875d67375e5783942f0ecdca1"
+            },
+            "text": {
+              "type": "string",
+              "const": "$(DirectoryBuildTargetsPath)"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment0.element"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2461
+            },
+            "end": {
+              "type": "integer",
+              "const": 2575
+            },
+            "sha256": {
+              "type": "string",
+              "const": "26175a57c80c9bda298ddc2486827855369bf8e04e7848d6469880b2e491e924"
+            },
+            "text": {
+              "type": "string",
+              "const": "<ImportDirectoryBuildTargets Condition=\"'$(ImportDirectoryBuildTargets)' == ''\">true</ImportDirectoryBuildTargets>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment0.opening"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2461
+            },
+            "end": {
+              "type": "integer",
+              "const": 2541
+            },
+            "sha256": {
+              "type": "string",
+              "const": "005716d9d816df667531f8fb0d5cf34449d48a6fb6105734ddf8aa77d300279f"
+            },
+            "text": {
+              "type": "string",
+              "const": "<ImportDirectoryBuildTargets Condition=\"'$(ImportDirectoryBuildTargets)' == ''\">"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment0.Condition"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2501
+            },
+            "end": {
+              "type": "integer",
+              "const": 2539
+            },
+            "sha256": {
+              "type": "string",
+              "const": "3c41363248fc5f337feb90c40e631821925b59f1faa76b871ea9369551be0a6b"
+            },
+            "text": {
+              "type": "string",
+              "const": "'$(ImportDirectoryBuildTargets)' == ''"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment0.value"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2541
+            },
+            "end": {
+              "type": "integer",
+              "const": 2545
+            },
+            "sha256": {
+              "type": "string",
+              "const": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+            },
+            "text": {
+              "type": "string",
+              "const": "true"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment1.element"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3304
+            },
+            "end": {
+              "type": "integer",
+              "const": 3553
+            },
+            "sha256": {
+              "type": "string",
+              "const": "a533d6f2fe38d4d875729cafd0150cb8b2d1e96073519217434a89c428033714"
+            },
+            "text": {
+              "type": "string",
+              "const": "<DirectoryBuildTargetsPath Condition=\"'$(_DirectoryBuildTargetsBasePath)' != '' and '$(_DirectoryBuildTargetsFile)' != ''\">$([System.IO.Path]::Combine('$(_DirectoryBuildTargetsBasePath)', '$(_DirectoryBuildTargetsFile)'))</DirectoryBuildTargetsPath>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment1.opening"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3304
+            },
+            "end": {
+              "type": "integer",
+              "const": 3427
+            },
+            "sha256": {
+              "type": "string",
+              "const": "8971bc003d57d5deaae9596cf39c5002c68c66d30cb5340f1b8daefb1ed5a438"
+            },
+            "text": {
+              "type": "string",
+              "const": "<DirectoryBuildTargetsPath Condition=\"'$(_DirectoryBuildTargetsBasePath)' != '' and '$(_DirectoryBuildTargetsFile)' != ''\">"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment1.Condition"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3342
+            },
+            "end": {
+              "type": "integer",
+              "const": 3425
+            },
+            "sha256": {
+              "type": "string",
+              "const": "68a65c93c42fe12aabad7936f0ad0093336d5e07c7ee63dc1ce50f66ecae8fad"
+            },
+            "text": {
+              "type": "string",
+              "const": "'$(_DirectoryBuildTargetsBasePath)' != '' and '$(_DirectoryBuildTargetsFile)' != ''"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "assignment1.value"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 3427
+            },
+            "end": {
+              "type": "integer",
+              "const": 3525
+            },
+            "sha256": {
+              "type": "string",
+              "const": "19827027d5be754dd29682346edeb25a61a0d404a04ec0cfa7253e926490079f"
+            },
+            "text": {
+              "type": "string",
+              "const": "$([System.IO.Path]::Combine('$(_DirectoryBuildTargetsBasePath)', '$(_DirectoryBuildTargetsFile)'))"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "parent0.context"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2441
+            },
+            "end": {
+              "type": "integer",
+              "const": 2594
+            },
+            "sha256": {
+              "type": "string",
+              "const": "88e2135d8172f3260f0a37b553478999029bd04f6cfc47a98a5a872bbd100d20"
+            },
+            "text": {
+              "type": "string",
+              "const": "<PropertyGroup>\n    <ImportDirectoryBuildTargets Condition=\"'$(ImportDirectoryBuildTargets)' == ''\">true</ImportDirectoryBuildTargets>\n  </PropertyGroup>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "parent0.opening"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2441
+            },
+            "end": {
+              "type": "integer",
+              "const": 2456
+            },
+            "sha256": {
+              "type": "string",
+              "const": "052fbdff8212782c6bd905b5e58e81dcaf91d8041800d56248ccbc52a244a3c5"
+            },
+            "text": {
+              "type": "string",
+              "const": "<PropertyGroup>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "parent1.context"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2827
+            },
+            "end": {
+              "type": "integer",
+              "const": 3572
+            },
+            "sha256": {
+              "type": "string",
+              "const": "358e6501c2ba65ee3abecde06c20ddfa33ae4ac1edadeb55bbcaae51d6d12804"
+            },
+            "text": {
+              "type": "string",
+              "const": "<PropertyGroup Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and '$(DirectoryBuildTargetsPath)' == ''\">\n    <_DirectoryBuildTargetsFile Condition=\"'$(_DirectoryBuildTargetsFile)' == ''\">Directory.Build.targets</_DirectoryBuildTargetsFile>\n    <_DirectoryBuildTargetsBasePath Condition=\"'$(_DirectoryBuildTargetsBasePath)' == ''\">$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), '$(_DirectoryBuildTargetsFile)'))</_DirectoryBuildTargetsBasePath>\n    <DirectoryBuildTargetsPath Condition=\"'$(_DirectoryBuildTargetsBasePath)' != '' and '$(_DirectoryBuildTargetsFile)' != ''\">$([System.IO.Path]::Combine('$(_DirectoryBuildTargetsBasePath)', '$(_DirectoryBuildTargetsFile)'))</DirectoryBuildTargetsPath>\n  </PropertyGroup>"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "parent1.opening"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2827
+            },
+            "end": {
+              "type": "integer",
+              "const": 2938
+            },
+            "sha256": {
+              "type": "string",
+              "const": "106ab615ec3d6503ab7cddf0790e8ae801dd1ac68020c6b723c9de776514a76f"
+            },
+            "text": {
+              "type": "string",
+              "const": "<PropertyGroup Condition=\"'$(ImportDirectoryBuildTargets)' == 'true' and '$(DirectoryBuildTargetsPath)' == ''\">"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "buffer",
+            "start",
+            "end",
+            "sha256",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "parent1.condition"
+            },
+            "buffer": {
+              "type": "string",
+              "const": "source"
+            },
+            "start": {
+              "type": "integer",
+              "const": 2853
+            },
+            "end": {
+              "type": "integer",
+              "const": 2936
+            },
+            "sha256": {
+              "type": "string",
+              "const": "52ff8d80089e8cf1d3ada00a99e74b8bf8e89dc6ba60191df88b007d4b157345"
+            },
+            "text": {
+              "type": "string",
+              "const": "'$(ImportDirectoryBuildTargets)' == 'true' and '$(DirectoryBuildTargetsPath)' == ''"
+            }
+          },
+          "minProperties": 6,
+          "maxProperties": 6
+        }
+      ],
+      "items": false,
+      "minItems": 18,
+      "maxItems": 18
+    },
+    "parent_context": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "root",
+            "parents",
+            "occurrence_parent",
+            "assignment_parents"
+          ],
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "ASSERTED_UNVERIFIED"
+            },
+            "root": {
+              "type": "string",
+              "const": "root.context"
+            },
+            "parents": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "owner",
+                    "context",
+                    "opening",
+                    "claimed_position"
+                  ],
+                  "properties": {
+                    "owner": {
+                      "type": "string",
+                      "const": "parent0"
+                    },
+                    "context": {
+                      "type": "string",
+                      "const": "parent0.context"
+                    },
+                    "opening": {
+                      "type": "string",
+                      "const": "parent0.opening"
+                    },
+                    "claimed_position": {
+                      "type": "string",
+                      "const": "0/4"
+                    }
+                  },
+                  "minProperties": 4,
+                  "maxProperties": 4
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "owner",
+                    "context",
+                    "opening",
+                    "claimed_position"
+                  ],
+                  "properties": {
+                    "owner": {
+                      "type": "string",
+                      "const": "parent1"
+                    },
+                    "context": {
+                      "type": "string",
+                      "const": "parent1.context"
+                    },
+                    "opening": {
+                      "type": "string",
+                      "const": "parent1.opening"
+                    },
+                    "claimed_position": {
+                      "type": "string",
+                      "const": "0/5"
+                    }
+                  },
+                  "minProperties": 4,
+                  "maxProperties": 4
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "occurrence_parent": {
+              "type": "string",
+              "const": "root.context"
+            },
+            "assignment_parents": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "const": "parent0"
+                },
+                {
+                  "type": "string",
+                  "const": "parent1"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "minProperties": 5,
+          "maxProperties": 5
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "minProperties": 10,
+  "maxProperties": 11,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:chunkmaestro:sdk-observation:1"
+}

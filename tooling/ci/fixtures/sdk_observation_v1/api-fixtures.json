@@ -1,0 +1,33 @@
+{
+  "positive_call": "observe_v1(positive.wire bytes, ((\"source\", whole-source.bin bytes),), False)",
+  "public_no_parser_fixtures": [
+    {
+      "buffers": [],
+      "expected": "E_BUFFER_COUNT"
+    },
+    {
+      "buffers": [
+        "source",
+        "source"
+      ],
+      "expected": "E_BUFFER_COUNT"
+    },
+    {
+      "buffer_id": "SOURCE",
+      "expected": "E_BUFFER_ID"
+    },
+    {
+      "cancel": true,
+      "expected": "E_CANCELLED"
+    },
+    {
+      "cancel": 1,
+      "expected": "E_API"
+    },
+    {
+      "wire": "str rather than exact bytes",
+      "expected": "E_API"
+    }
+  ],
+  "future_traps": "Subclass all argument builtins and supply custom iterator/len/hash/str/repr methods that fail if called. Exact type refusal must occur before invocation. These traps are future implementation tests only."
+}

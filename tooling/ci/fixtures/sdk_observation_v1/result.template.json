@@ -1,0 +1,14 @@
+{
+  "contract": "CM.SDK.OBSERVATION.RESULT.1",
+  "code": "E_OBSERVED",
+  "status": "REFUSED",
+  "admission": "REFUSED",
+  "readiness": "REFUSED",
+  "proof": "UNVERIFIED",
+  "evaluation": "NOT_EVALUATED",
+  "authority": "NOT_GRANTED",
+  "actual_value": null,
+  "winner": null,
+  "runtime_pin": null,
+  "eligible_for_FINAL": false
+}
