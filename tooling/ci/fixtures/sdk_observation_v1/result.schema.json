@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "code",
+    "status",
+    "admission",
+    "readiness",
+    "proof",
+    "evaluation",
+    "authority",
+    "actual_value",
+    "winner",
+    "runtime_pin",
+    "eligible_for_FINAL"
+  ],
+  "properties": {
+    "contract": {
+      "type": "string",
+      "const": "CM.SDK.OBSERVATION.RESULT.1"
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "E_API",
+        "E_ASSIGNMENT",
+        "E_ATTRIBUTION",
+        "E_BUFFER_COUNT",
+        "E_BUFFER_ID",
+        "E_BUFFER_SIZE",
+        "E_CANCELLED",
+        "E_COVERAGE",
+        "E_DUPLICATE",
+        "E_ENCODING",
+        "E_ESCAPE",
+        "E_FIELD",
+        "E_GEOMETRY",
+        "E_INTERNAL",
+        "E_JSON",
+        "E_MEMORY",
+        "E_MISSING",
+        "E_NUMBER_FORM",
+        "E_OBSERVED",
+        "E_PARENT",
+        "E_PROFILE",
+        "E_RESOURCE",
+        "E_ROW",
+        "E_SHAPE",
+        "E_SLOT",
+        "E_SOURCE_DIGEST",
+        "E_SPAN_DIGEST",
+        "E_TEXT",
+        "E_TYPE",
+        "E_UINT",
+        "E_WIRE_SIZE"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "const": "REFUSED"
+    },
+    "admission": {
+      "type": "string",
+      "const": "REFUSED"
+    },
+    "readiness": {
+      "type": "string",
+      "const": "REFUSED"
+    },
+    "proof": {
+      "type": "string",
+      "const": "UNVERIFIED"
+    },
+    "evaluation": {
+      "type": "string",
+      "const": "NOT_EVALUATED"
+    },
+    "authority": {
+      "type": "string",
+      "const": "NOT_GRANTED"
+    },
+    "actual_value": {
+      "type": "null",
+      "const": null
+    },
+    "winner": {
+      "type": "null",
+      "const": null
+    },
+    "runtime_pin": {
+      "type": "null",
+      "const": null
+    },
+    "eligible_for_FINAL": {
+      "type": "boolean",
+      "const": false
+    }
+  }
+}

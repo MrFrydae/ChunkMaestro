@@ -1,0 +1,564 @@
+[
+  {
+    "id": "rid",
+    "wire": "fixtures/rid.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ATTRIBUTION",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "assignment-name",
+    "wire": "fixtures/assignment-name.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ASSIGNMENT",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "assignment-order",
+    "wire": "fixtures/assignment-order.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ASSIGNMENT",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "position",
+    "wire": "fixtures/position.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ROW",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "occurrence-owner",
+    "wire": "fixtures/occurrence-owner.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "lost-occurrence-condition",
+    "wire": "fixtures/lost-occurrence-condition.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "lost-ancestor-condition",
+    "wire": "fixtures/lost-ancestor-condition.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "condition-placement",
+    "wire": "fixtures/condition-placement.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "extra-condition",
+    "wire": "fixtures/extra-condition.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "invented-choose",
+    "wire": "fixtures/invented-choose.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_FIELD",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "invented-branch",
+    "wire": "fixtures/invented-branch.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_FIELD",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "duplicate-group",
+    "wire": "fixtures/duplicate-group.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_FIELD",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "empty-text",
+    "wire": "fixtures/empty-text.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TEXT",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "repeated-project-location",
+    "wire": "fixtures/repeated-project-location.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_GEOMETRY",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "parent-after-child",
+    "wire": "fixtures/parent-after-child.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_GEOMETRY",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "hash-miss",
+    "wire": "fixtures/hash-miss.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_SPAN_DIGEST",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "hash-hit",
+    "wire": "fixtures/hash-hit.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_SPAN_DIGEST",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "unknown-parent-claim",
+    "wire": "fixtures/unknown-parent-claim.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_PARENT",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "row-fallback",
+    "wire": "fixtures/row-fallback.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ROW",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "duplicate-key",
+    "wire": "fixtures/duplicate-key.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_DUPLICATE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "nan",
+    "wire": "fixtures/nan.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_NUMBER_FORM",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "infinity",
+    "wire": "fixtures/infinity.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_NUMBER_FORM",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "exponent-overflow",
+    "wire": "fixtures/exponent-overflow.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_NUMBER_FORM",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "fraction",
+    "wire": "fixtures/fraction.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_NUMBER_FORM",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "negative",
+    "wire": "fixtures/negative.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_NUMBER_FORM",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "leading-zero",
+    "wire": "fixtures/leading-zero.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_JSON",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "uint-over",
+    "wire": "fixtures/uint-over.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_UINT",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "bad-escape",
+    "wire": "fixtures/bad-escape.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ESCAPE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "nonascii-escape",
+    "wire": "fixtures/nonascii-escape.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ESCAPE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "surrogate",
+    "wire": "fixtures/surrogate.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ESCAPE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "nonascii-byte",
+    "wire": "fixtures/nonascii-byte.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ENCODING",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "wrong-type",
+    "wire": "fixtures/wrong-type.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "truncated",
+    "wire": "fixtures/truncated.wire",
+    "buffer": "fixtures/truncated.bin",
+    "expected_code": "E_BUFFER_SIZE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "concatenated",
+    "wire": "fixtures/concatenated.wire",
+    "buffer": "fixtures/concatenated.bin",
+    "expected_code": "E_BUFFER_SIZE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "changed-source",
+    "wire": "fixtures/changed-source.wire",
+    "buffer": "fixtures/changed.bin",
+    "expected_code": "E_SOURCE_DIGEST",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "wire-65535",
+    "wire": "fixtures/wire-65535.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_OBSERVED",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "wire-65536",
+    "wire": "fixtures/wire-65536.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_OBSERVED",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "wire-65537",
+    "wire": "fixtures/wire-65537.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_WIRE_SIZE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "string-4095",
+    "wire": "fixtures/string-4095.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "string-4096",
+    "wire": "fixtures/string-4096.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "string-4097",
+    "wire": "fixtures/string-4097.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "depth-7",
+    "wire": "fixtures/depth-7.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "depth-8",
+    "wire": "fixtures/depth-8.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "depth-9",
+    "wire": "fixtures/depth-9.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "array-31",
+    "wire": "fixtures/array-31.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "array-32",
+    "wire": "fixtures/array-32.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "array-33",
+    "wire": "fixtures/array-33.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "object-15",
+    "wire": "fixtures/object-15.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_FIELD",
+    "kind": "expected_scanner_boundary_then_unknown_field",
+    "executed_checker": false
+  },
+  {
+    "id": "object-16",
+    "wire": "fixtures/object-16.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_FIELD",
+    "kind": "expected_scanner_boundary_then_unknown_field",
+    "executed_checker": false
+  },
+  {
+    "id": "object-17",
+    "wire": "fixtures/object-17.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "nodes-511",
+    "wire": "fixtures/nodes-511.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "nodes-512",
+    "wire": "fixtures/nodes-512.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "nodes-513",
+    "wire": "fixtures/nodes-513.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "members-255",
+    "wire": "fixtures/members-255.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "members-256",
+    "wire": "fixtures/members-256.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "members-257",
+    "wire": "fixtures/members-257.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "strings-total-16383",
+    "wire": "fixtures/strings-total-16383.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "strings-total-16384",
+    "wire": "fixtures/strings-total-16384.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "strings-total-16385",
+    "wire": "fixtures/strings-total-16385.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_RESOURCE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "uint-4294967294",
+    "wire": "fixtures/uint-4294967294.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "uint-4294967295",
+    "wire": "fixtures/uint-4294967295.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_TYPE",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "uint-4294967296",
+    "wire": "fixtures/uint-4294967296.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_UINT",
+    "kind": "expected_scanner_boundary_then_root_type",
+    "executed_checker": false
+  },
+  {
+    "id": "wire-size-before-invalid-json",
+    "wire": "fixtures/wire-size-before-invalid-json.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_WIRE_SIZE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "duplicate-before-unknown",
+    "wire": "fixtures/duplicate-before-unknown.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_DUPLICATE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "escape-before-type",
+    "wire": "fixtures/escape-before-type.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_ESCAPE",
+    "kind": "expected_future_public",
+    "executed_checker": false
+  },
+  {
+    "id": "source-3968",
+    "wire": "fixtures/source-3968.wire",
+    "buffer": "fixtures/source-3968.bin",
+    "expected_code": "E_BUFFER_SIZE",
+    "executed_checker": false
+  },
+  {
+    "id": "source-3969",
+    "wire": "fixtures/source-3969.wire",
+    "buffer": "fixtures/source-3969.bin",
+    "expected_code": "E_OBSERVED",
+    "executed_checker": false
+  },
+  {
+    "id": "source-3970",
+    "wire": "fixtures/source-3970.wire",
+    "buffer": "fixtures/source-3970.bin",
+    "expected_code": "E_BUFFER_SIZE",
+    "executed_checker": false
+  },
+  {
+    "id": "bindings-17",
+    "wire": "fixtures/bindings-17.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_SHAPE",
+    "executed_checker": false
+  },
+  {
+    "id": "bindings-19",
+    "wire": "fixtures/bindings-19.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_SHAPE",
+    "executed_checker": false
+  },
+  {
+    "id": "empty-owner",
+    "wire": "fixtures/empty-owner.wire",
+    "buffer": "whole-source.bin",
+    "expected_code": "E_COVERAGE",
+    "executed_checker": false
+  }
+]
