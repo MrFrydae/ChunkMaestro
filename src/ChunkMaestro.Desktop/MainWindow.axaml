@@ -29,8 +29,16 @@
     </Border>
     <StackPanel Spacing="8">
      <TextBlock Text="Fleet overview" FontSize="20" FontWeight="SemiBold" />
+     <Label Content="_Search inventory" Target="{Binding #InventorySearchInput}" />
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBox Name="InventorySearchInput" Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="Name, address, service or port" AutomationProperties.Name="Search inventory" />
+      <Button Name="ClearInventorySearch" Grid.Column="1" Content="Clear search" Click="ClearSearchClick" IsEnabled="{Binding HasSearchQuery}" />
+     </Grid>
+     <TextBlock Text="Ctrl+F or ⌘F to search · Escape in the search field to clear · Matching targets keep their fleet and host context." />
+     <TextBlock Name="SearchSummary" Text="{Binding SearchSummary}" AutomationProperties.LiveSetting="Polite" />
      <TextBlock Name="EmptyState" IsVisible="{Binding IsEmpty}" Text="No registered targets to display. Open local storage, then register metadata below. No hosts are discovered automatically." />
-     <ItemsControl Name="InventoryRows" ItemsSource="{Binding Rows}">
+     <TextBlock Name="NoSearchResults" IsVisible="{Binding HasNoSearchResults}" Text="No registered targets match this search. Clear search to view the full inventory." />
+     <ItemsControl Name="InventoryRows" ItemsSource="{Binding VisibleRows}">
       <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Margin="0,4" /></DataTemplate></ItemsControl.ItemTemplate>
      </ItemsControl>
      <TextBlock Text="Status / last contact: unknown · Uptime, players, TPS/MSPT, CPU, RAM, heap, disk, latency and alerts: unavailable. No agent transport or probes are implemented." />

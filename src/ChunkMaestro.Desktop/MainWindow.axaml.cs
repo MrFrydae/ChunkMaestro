@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using ChunkMaestro.Presentation;
 
@@ -13,6 +14,31 @@ public sealed partial class MainWindow : Window
     private async void FleetClick(object? sender, RoutedEventArgs args) => await Model.RegisterFleetAsync();
     private async void HostClick(object? sender, RoutedEventArgs args) => await Model.RegisterHostAsync();
     private async void InstanceClick(object? sender, RoutedEventArgs args) => await Model.RegisterInstanceAsync();
+
+    private void ClearSearchClick(object? sender, RoutedEventArgs args)
+    {
+        Model.SearchQuery = "";
+        this.FindControl<TextBox>("InventorySearchInput")!.Focus();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        TextBox search = this.FindControl<TextBox>("InventorySearchInput")!;
+        if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+        {
+            search.BringIntoView();
+            search.Focus();
+            search.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && search.IsKeyboardFocusWithin)
+        {
+            Model.SearchQuery = "";
+            e.Handled = true;
+        }
+
+        base.OnKeyDown(e);
+    }
 
     internal void ShowCloseFailure()
     {
