@@ -371,3 +371,26 @@ manual recovery without another write. The corrected desktop suite executes
 113 cases, all passing with no skips; full build/style and format also pass.
 The original 9f53a4f functional FAIL remains historical; changed-head independent
 acceptance is required rather than promoting this implementer correction.
+
+Independent UX review of 9f53a4f found three material issues: a shared outer scroll
+moved the docked inspector off screen, Fluent's default selection fill/ink failed
+normal-text contrast, and generic errors duplicated recovery banners or lingered
+after validation dismissal. The correction gives wide windows independent
+inventory/inspector scrolling. Windows shorter than 640 DIP, and narrower layouts,
+retain a page scroll with the inspector below; Local storage always stays scrollable.
+TextBox and SelectableTextBlock use paired accent/ink selection brushes in both
+themes. One recovery banner appears above either page; correctable validation is
+announced in its active modal and does not leave a page-level error after dismissal.
+The sanitized error data and drafts remain available; storage gates and write
+behavior are unchanged. Ten new cases cover the reported states, theme contrast,
+20-instance scrolling and resize/navigation transitions. Nine defect regressions
+failed on the prior product code and passed after the correction. One existing
+validation test now expects the active dialog's assertive announcement rather
+than an announcement from its disabled background. Original FAIL reports remain
+historical; final-head independent acceptance is still required.
+
+For this correction, the full desktop suite has 123 passing cases (zero failed or
+skipped). The lead also scrolled the actual native macOS in-memory fixture with
+20 instances, selected a lower row and verified the inspector remained visible.
+Native search selection used dark ink on the accent fill in Dark mode. These are
+bounded native observations, not Windows, screen-reader speech or installer proof.

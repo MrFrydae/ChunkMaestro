@@ -1,10 +1,14 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ChunkMaestro.Application;
 using ChunkMaestro.Desktop;
 using ChunkMaestro.Domain;
@@ -18,6 +22,223 @@ namespace ChunkMaestro.AvaloniaHeadlessTests;
 // but raised clicks and synthetic keys are not native input, OS focus or screen-reader proof.
 public sealed class ShellContractTests
 {
+    [AvaloniaTheory]
+    [InlineData(1280, 800)]
+    [InlineData(1440, 900)]
+    public async Task ScrollingTwentyInstancesKeepsTheDockedInspectorVisible(int width, int height)
+    {
+        ShellInventory store = new();
+        for (int fleetNumber = 0; fleetNumber < 4; fleetNumber++)
+        {
+            Fleet fleet = new(new FleetId(Guid.NewGuid()), $"Fleet {fleetNumber}");
+            store.Memory.Fleets.Add(fleet);
+            for (int hostNumber = 0; hostNumber < 2; hostNumber++)
+            {
+                Host host = new(new HostId(Guid.NewGuid()), fleet.Id, $"Host {hostNumber}", $"node{fleetNumber}{hostNumber}.invalid", DateTimeOffset.UtcNow, Observation.Unknown);
+                store.Memory.Hosts.Add(host);
+                for (int instanceNumber = 0; instanceNumber < 2 + hostNumber; instanceNumber++)
+                {
+                    store.Memory.Instances.Add(new Instance(new InstanceId(Guid.NewGuid()), host.Id, $"Instance {instanceNumber}", "minecraft.service", DateTimeOffset.UtcNow,
+                        Observation.Unknown, [new Endpoint(EndpointEdition.Java, host.Address, 25565)]));
+                }
+            }
+        }
+
+        await using FleetViewModel model = Create(store);
+        await model.OpenAsync();
+        MainWindow window = Show(model);
+        try
+        {
+            window.Width = width;
+            window.Height = height;
+            window.UpdateLayout();
+            ShellDriver.Drain();
+            Border inventory = window.FindControl<Border>("InventoryCard")!;
+            ScrollViewer scroll = inventory.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 500);
+            scroll.Offset = new Vector(0, scroll.ScrollBarMaximum.Y);
+            model.SelectedHierarchyRow = model.VisibleTree.Last(row => row.IsInstance);
+            ShellDriver.Drain();
+            window.UpdateLayout();
+            Assert.True(scroll.Offset.Y > 500);
+            TextBlock name = window.FindControl<TextBlock>("InspectedInstanceName")!;
+            Assert.True(name.IsEffectivelyVisible);
+            AssertWithinHeight(window, name);
+            Assert.Equal(model.SelectedInstance!.InstanceName, name.Text);
+            Assert.Equal(1, store.Reads);
+            Assert.Equal(0, store.Writes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectedEditableAndReadOnlyTextHaveReadableContrastInBothThemes(bool dark)
+    {
+        await using FleetViewModel model = Create(ShellInventory.WithEmptyParents());
+        await model.OpenAsync();
+        MainWindow window = Show(model);
+        try
+        {
+            window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            TextBox search = window.FindControl<TextBox>("InventorySearchInput")!;
+            model.SearchQuery = "Node";
+            search.SelectAll();
+            ShellDriver.Drain();
+            Assert.Equal(4, search.SelectionEnd - search.SelectionStart);
+            Assert.True(SelectionContrast(search.SelectionBrush, search.SelectionForegroundBrush) >= 4.5);
+            model.IsStorageSection = true;
+            SelectableTextBlock path = window.FindControl<SelectableTextBlock>("StoragePathText")!;
+            path.SelectAll();
+            Assert.True(SelectionContrast(path.SelectionBrush, path.SelectionForegroundBrush) >= 4.5);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RecoveryHasOneVisibleBannerOnEitherPage(bool storagePage, bool uncertainWrite)
+    {
+        ShellInventory store = ShellInventory.WithEmptyParents();
+        await using FleetViewModel model = Create(store);
+        await model.OpenAsync();
+        MainWindow window = Show(model);
+        try
+        {
+            model.IsStorageSection = storagePage;
+            ShellDriver.OpenRegistration(window, RegistrationKind.Fleet);
+            model.FleetName = "Recovery fixture";
+            store.FailAfterWrite = uncertainWrite;
+            store.FailReadAfterWrite = !uncertainWrite;
+            await ClickAndWaitAsync(model, window.FindControl<Button>("RegisterFleet")!);
+            ShellDriver.Drain();
+            Assert.False(model.IsRegistrationOpen);
+            Assert.False(window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
+            Border recovery = window.FindControl<Border>("InventoryBanner")!;
+            Assert.True(recovery.IsEffectivelyVisible);
+            Assert.Equal(uncertainWrite, recovery.Classes.Contains("error"));
+            Assert.Equal(!uncertainWrite, recovery.Classes.Contains("caution"));
+            Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(window.FindControl<TextBlock>("InventoryBannerText")!));
+            Assert.False(model.CanRegister);
+            Assert.Equal(1, store.Writes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ValidationIsAnnouncedOnlyInItsActiveDialogAndDoesNotLingerOnThePage()
+    {
+        ShellInventory store = ShellInventory.WithEmptyParents();
+        await using FleetViewModel model = Create(store);
+        await model.OpenAsync();
+        MainWindow window = Show(model);
+        try
+        {
+            ShellDriver.OpenRegistration(window, RegistrationKind.Fleet);
+            model.FleetName = "Duplicate";
+            store.WriteFailure = new FleetStorageException(StorageFailure.InvalidRegistration, "private conflict");
+            await ClickAndWaitAsync(model, window.FindControl<Button>("RegisterFleet")!);
+            TextBlock error = window.FindControl<TextBlock>("FleetRegistrationError")!;
+            Assert.True(model.IsRegistrationOpen);
+            Assert.True(error.IsEffectivelyVisible);
+            Assert.True(error.IsEffectivelyEnabled);
+            Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
+            Assert.False(window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
+            string message = model.Error;
+            model.FleetName = "Corrected draft";
+            Assert.Equal(message, error.Text);
+            ShellDriver.Click(window.FindControl<Button>("CloseFleetRegistration")!);
+            ShellDriver.Drain();
+            Assert.False(error.IsEffectivelyVisible);
+            Assert.False(window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
+            Assert.Equal(message, model.Error);
+            Assert.Equal("Corrected draft", model.FleetName);
+            Assert.True(model.CanRegister);
+            ShellDriver.OpenRegistration(window, RegistrationKind.Host);
+            Assert.False(window.FindControl<TextBlock>("HostRegistrationError")!.IsEffectivelyVisible);
+            Assert.Equal(1, store.Writes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ResizingAndSwitchingPagesPreservesScrollableContentAndSelection()
+    {
+        await using FleetViewModel model = Create(ShellInventory.WithEmptyParents());
+        await model.OpenAsync();
+        model.SelectedInstance = model.VisibleInstances.Single();
+        MainWindow window = Show(model);
+        try
+        {
+            window.Width = 1280;
+            window.Height = 800;
+            window.UpdateLayout();
+            model.IsStorageSection = true;
+            ShellDriver.Drain();
+            ScrollViewer workspace = window.FindControl<ScrollViewer>("WorkspaceScroll")!;
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, workspace.VerticalScrollBarVisibility);
+            model.IsInventorySection = true;
+            ShellDriver.Drain();
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, workspace.VerticalScrollBarVisibility);
+            window.Height = 520;
+            window.UpdateLayout();
+            ShellDriver.Drain();
+            Assert.Equal(0, Grid.GetColumn(window.FindControl<ScrollViewer>("InspectorScroll")!));
+            Assert.Equal(2, Grid.GetRow(window.FindControl<ScrollViewer>("InspectorScroll")!));
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, workspace.VerticalScrollBarVisibility);
+            window.FindControl<TextBlock>("InspectedInstanceName")!.BringIntoView();
+            window.UpdateLayout();
+            ShellDriver.Drain();
+            AssertWithinHeight(window, window.FindControl<TextBlock>("InspectedInstanceName")!);
+            window.Height = 800;
+            window.UpdateLayout();
+            ShellDriver.Drain();
+            Assert.Equal(2, Grid.GetColumn(window.FindControl<ScrollViewer>("InspectorScroll")!));
+            AssertWithinHeight(window, window.FindControl<TextBlock>("InspectedInstanceName")!);
+            Assert.NotNull(model.SelectedInstance);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static double SelectionContrast(IBrush? background, IBrush? foreground)
+    {
+        Color back = Assert.IsAssignableFrom<ISolidColorBrush>(background).Color;
+        Color front = Assert.IsAssignableFrom<ISolidColorBrush>(foreground).Color;
+        double first = Luminance(back);
+        double second = Luminance(front);
+        return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+    }
+
+    private static double Luminance(Color color)
+    {
+        static double Linear(byte value)
+        {
+            double channel = value / 255.0;
+            return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -705,7 +926,7 @@ public sealed class ShellContractTests
             Assert.Equal(layout, window.Layout);
             Border sidebar = window.FindControl<Border>("Sidebar")!;
             Assert.Equal(layout == ShellLayout.Narrow, sidebar.Classes.Contains("rail"));
-            Assert.Equal(layout == ShellLayout.Wide ? 2 : 0, Grid.GetColumn(window.FindControl<Border>("InspectorCard")!));
+            Assert.Equal(layout == ShellLayout.Wide ? 2 : 0, Grid.GetColumn(window.FindControl<ScrollViewer>("InspectorScroll")!));
             Assert.Equal(layout == ShellLayout.Narrow, window.FindControl<Border>("SummaryCompact")!.IsVisible);
             AssertWithinWidth(window, window.FindControl<Button>("Reload")!);
             AssertWithinWidth(window, window.FindControl<Button>("OpenInstanceRegistrationPrimary")!);

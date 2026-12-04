@@ -318,8 +318,9 @@ public sealed class RegistrationGuidanceTests
         TextBlock dialogError = fixture.Window.FindControl<TextBlock>("HostRegistrationError")!;
         Assert.True(dialogError.IsEffectivelyVisible);
         Assert.Equal(error, dialogError.Text);
-        // The shell's Error region already announces assertively; the in-dialog copy is visual and not duplicated.
-        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(dialogError));
+        // Announce in the active modal; its disabled background must not duplicate the error.
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(dialogError));
+        Assert.False(fixture.Window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
         fixture.AssertReady("Host");
         fixture.Input("HostAddress").Text = "";
         fixture.AssertDisabled("Host", "IP address or DNS name");

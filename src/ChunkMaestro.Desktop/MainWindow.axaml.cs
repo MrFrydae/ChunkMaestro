@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -55,6 +56,7 @@ public sealed partial class MainWindow : Window
         }
 
         base.OnDataContextChanged(e);
+        ApplyLayout(Bounds.Width > 0 ? Bounds.Width : Width);
     }
 
     private async void OpenClick(object? sender, RoutedEventArgs args) => await Model.OpenAsync();
@@ -134,6 +136,11 @@ public sealed partial class MainWindow : Window
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(FleetViewModel.ActiveSection))
+        {
+            ApplyLayout(Bounds.Width > 0 ? Bounds.Width : Width);
+        }
+
         if (args.PropertyName == nameof(FleetViewModel.ActiveRegistration) && sender is FleetViewModel model && !model.IsRegistrationOpen)
         {
             // Bindings re-enable the shell in the same notification; restore once they have run.
@@ -248,7 +255,8 @@ public sealed partial class MainWindow : Window
 
         Layout = width >= WideMinimumWidth ? ShellLayout.Wide : width >= MediumMinimumWidth ? ShellLayout.Medium : ShellLayout.Narrow;
         bool rail = Layout == ShellLayout.Narrow;
-        bool beside = Layout == ShellLayout.Wide;
+        double height = Bounds.Height > 0 ? Bounds.Height : Height;
+        bool beside = Layout == ShellLayout.Wide && height >= 640;
         bool large = width >= 1400;
 
         Border sidebar = Find<Border>("Sidebar");
@@ -259,12 +267,19 @@ public sealed partial class MainWindow : Window
         Grid inventory = Find<Grid>("InventoryLayout");
         inventory.ColumnDefinitions[1].Width = new GridLength(beside ? 16 : 0);
         inventory.ColumnDefinitions[2].Width = new GridLength(beside ? (large ? 340 : 300) : 0);
-        Border inspector = Find<Border>("InspectorCard");
+        ScrollViewer inspector = Find<ScrollViewer>("InspectorScroll");
         Grid.SetColumn(inspector, beside ? 2 : 0);
         Grid.SetRow(inspector, beside ? 0 : 2);
 
-        Find<Grid>("SummaryCards").IsVisible = Layout != ShellLayout.Narrow;
-        Find<Border>("SummaryCompact").IsVisible = Layout == ShellLayout.Narrow;
+        // Only the wide, height-bounded workspace docks panes. Short/narrow windows keep one
+        // page scroll so the inspector and all actions remain reachable without clipping.
+        inventory.RowDefinitions[0].Height = beside ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        Find<ScrollViewer>("WorkspaceScroll").VerticalScrollBarVisibility = beside && observed?.IsInventorySection == true ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        Find<ScrollViewer>("InventoryScroll").VerticalScrollBarVisibility = beside ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        inspector.VerticalScrollBarVisibility = beside ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        bool compactSummary = Layout == ShellLayout.Narrow || height < 640;
+        Find<Grid>("SummaryCards").IsVisible = !compactSummary;
+        Find<Border>("SummaryCompact").IsVisible = compactSummary;
 
         bool storageSideBySide = width >= 1100;
         Grid storage = Find<Grid>("StorageColumns");
@@ -275,7 +290,6 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(guide, storageSideBySide ? 0 : 2);
         guide.Margin = storageSideBySide ? new Thickness(0) : new Thickness(0, 16, 0, 0);
 
-        double height = Bounds.Height > 0 ? Bounds.Height : Height;
         if (!double.IsNaN(height) && height > 0)
         {
             Find<Border>("RegistrationDialog").MaxHeight = Math.Max(240, height - 32);

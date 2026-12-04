@@ -225,6 +225,12 @@ public sealed partial class FleetViewModel(Func<bool, Task<IFleetInventory>> ope
         private set
         {
             error = value;
+            if (value.Length == 0)
+            {
+                errorRegistration = RegistrationKind.None;
+            }
+
+            NotifyErrorPresentation();
             Changed();
             Changed(nameof(HasError));
         }
@@ -484,6 +490,9 @@ public sealed partial class FleetViewModel(Func<bool, Task<IFleetInventory>> ope
         }
         catch (FleetStorageException exception)
         {
+            // Correctable registration validation belongs to that dialog, including after edits.
+            // Retain the diagnostic data on dismissal without leaving an obsolete page banner.
+            errorRegistration = exception.Failure == StorageFailure.InvalidRegistration ? ActiveRegistration : RegistrationKind.None;
             Error = exception.Failure switch
             {
                 StorageFailure.InvalidRegistration => "Check names, selected parents, addresses and ports. The registration may conflict with existing metadata.",

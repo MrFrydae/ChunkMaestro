@@ -8,6 +8,7 @@ public sealed partial class FleetViewModel
     private ShellSection activeSection = ShellSection.LocalStorage;
     private InventoryView inventoryView = InventoryView.Hierarchy;
     private RegistrationKind activeRegistration = RegistrationKind.None;
+    private RegistrationKind errorRegistration = RegistrationKind.None;
 
     public ShellSection ActiveSection
     {
@@ -24,6 +25,7 @@ public sealed partial class FleetViewModel
             Changed(nameof(IsInventorySection));
             Changed(nameof(IsStorageSection));
             Changed(nameof(SectionTitle));
+            Changed(nameof(ShowInventoryBanner));
         }
     }
 
@@ -116,6 +118,7 @@ public sealed partial class FleetViewModel
             Changed(nameof(IsFleetRegistrationOpen));
             Changed(nameof(IsHostRegistrationOpen));
             Changed(nameof(IsInstanceRegistrationOpen));
+            NotifyErrorPresentation();
         }
     }
 
@@ -156,6 +159,9 @@ public sealed partial class FleetViewModel
     public bool IsStorageOpen => inventory is not null;
     public bool HasSnapshot => searchIndex is not null;
     public bool HasError => Error.Length > 0;
+    public bool HasRegistrationError => HasError && IsRegistrationOpen && errorRegistration == ActiveRegistration;
+    public bool ShowGlobalError => HasError && !IsRegistrationOpen && errorRegistration == RegistrationKind.None && !HasReadFailure && !writeNeedsReload;
+    public bool ShowInventoryBanner => IsInventorySection || HasReadFailure || writeNeedsReload;
     public bool CanChangeConsent => inventory is null && !busy && !closing;
 
     /// <summary>True when the uncertain-write gate requires a manual reload and inspection.</summary>
@@ -268,6 +274,14 @@ public sealed partial class FleetViewModel
         Changed(nameof(IsInventoryBannerError));
         Changed(nameof(IsInventoryBannerCaution));
         Changed(nameof(IsInventoryBannerInfo));
+        Changed(nameof(ShowInventoryBanner));
+        NotifyErrorPresentation();
+    }
+
+    private void NotifyErrorPresentation()
+    {
+        Changed(nameof(HasRegistrationError));
+        Changed(nameof(ShowGlobalError));
     }
 
     private void NotifySnapshot()
