@@ -18,6 +18,10 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     private bool confirmed;
     private string status = "Storage closed. Confirm local storage to begin.";
     private string error = "";
+    private string searchQuery = "";
+    private InventorySearchIndex? searchIndex;
+    private int totalItems;
+    private int visibleItems;
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<Fleet> Fleets
     {
@@ -31,6 +35,23 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     {
         get;
     } = [];
+    public ObservableCollection<string> VisibleRows
+    {
+        get;
+    } = [];
+    public string SearchQuery
+    {
+        get => searchQuery;
+        set
+        {
+            searchQuery = value ?? "";
+            Changed();
+            RefreshSearch();
+        }
+    }
+    public bool HasSearchQuery => SearchQuery.Length > 0;
+    public bool HasNoSearchResults => !IsEmpty && VisibleRows.Count == 0;
+    public string SearchSummary => $"Showing {visibleItems} of {totalItems} registered items.";
     public string StoragePath
     {
         get;
@@ -210,22 +231,21 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             foreach (Fleet fleet in snapshot.Fleets)
             {
                 Fleets.Add(fleet);
-                Rows.Add($"Fleet · {fleet.Name}");
             }
 
             foreach (Host host in snapshot.Hosts)
             {
                 Hosts.Add(host);
-                Rows.Add($"Host · {host.Name} · {host.Address} · Not enrolled / unknown · Last contact: unavailable");
             }
-            foreach (Instance instance in snapshot.Instances)
+
+            searchIndex = new InventorySearchIndex(snapshot);
+            InventorySearchResult all = searchIndex.Filter("");
+            totalItems = all.ItemCount;
+            foreach (string row in all.Rows)
             {
-                Rows.Add($"Instance · {instance.Name} · {instance.ServiceName} · Not enrolled / unknown");
-                foreach (Endpoint endpoint in instance.Endpoints)
-                {
-                    Rows.Add($"  {endpoint.Edition} {endpoint.Transport.ToString().ToUpperInvariant()} · {endpoint.Address}:{endpoint.Port} · Health: unknown (not probed)");
-                }
+                Rows.Add(row);
             }
+            RefreshSearch();
             HasReadFailure = false;
             writeNeedsReload = false;
             Status = $"Local cached metadata · Read {snapshot.RetrievedAt:O} · This is not a host contact.";
@@ -237,6 +257,23 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             Status = "Cached metadata may be stale. Local reload failed; previous display retained. Remote state is unknown.";
             throw;
         }
+    }
+    private void RefreshSearch()
+    {
+        InventorySearchResult? result = searchIndex?.Filter(SearchQuery);
+        VisibleRows.Clear();
+        visibleItems = result?.ItemCount ?? 0;
+        if (result is not null)
+        {
+            foreach (string row in result.Rows)
+            {
+                VisibleRows.Add(row);
+            }
+        }
+
+        Changed(nameof(HasSearchQuery));
+        Changed(nameof(HasNoSearchResults));
+        Changed(nameof(SearchSummary));
     }
     private async Task RunAsync(Func<Task> action)
     {

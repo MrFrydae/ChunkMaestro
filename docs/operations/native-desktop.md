@@ -49,6 +49,23 @@ execution path. No operations are queued. Local inventory can be read without
 internet or host connectivity; no remote cached observations are supplied by
 this storage version. Previously approved agent schedules are outside this slice.
 
+## Inventory search
+
+The fleet overview groups registered hosts and instances beneath their parent
+fleets. Search matches names, addresses, service names, edition/transport labels
+and ports in the current local snapshot (Q120/Q128/Q132/Q164). Matching is
+case-insensitive; whitespace-separated terms must all match the same target's
+metadata and parent context. Matching instances retain both Java TCP and Bedrock
+UDP endpoint details and their fleet/host rows. Searching a fleet or host also
+shows its descendants. The result count includes the visible parent items.
+
+Use Ctrl+F (Windows) or Command+F (macOS) to focus and select the search field.
+Escape in that field or **Clear search** restores all rows. A no-match message is
+distinct from an empty store. Filtering performs no storage read or remote call,
+does not change registration parents, and remains available on the retained
+snapshot after a reload failure. A successful reload reapplies the current query.
+This is inventory filtering; the global command palette remains unimplemented.
+
 ## Errors, lifecycle and recovery
 
 Initialization/registration/read failures are shown as fixed category-based
