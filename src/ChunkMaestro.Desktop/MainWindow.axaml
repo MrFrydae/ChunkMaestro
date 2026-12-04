@@ -291,15 +291,15 @@
            <StackPanel Margin="16,0,16,12" Spacing="6">
             <Label Name="InventorySearchLabel" Content="_Search inventory" Target="{Binding #InventorySearchInput}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-             <TextBox Name="InventorySearchInput" Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="Names, addresses, services, Java TCP or Bedrock UDP ports"
-              AutomationProperties.Name="Search inventory" AutomationProperties.HelpText="All terms must match the same target or its parent context. Escape clears.">
+             <TextBox Name="InventorySearchInput" Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="Names, addresses, services, ports or IDs"
+              AutomationProperties.Name="Search inventory" AutomationProperties.HelpText="All terms must match the same target or its parent context. Fleet, host and instance IDs match terms of 8 or more characters. Escape clears.">
               <TextBox.InnerLeftContent>
                <local:ShellIcon Data="{StaticResource IconSearch}" Foreground="{DynamicResource TextMuted}" Margin="10,0,0,0" />
               </TextBox.InnerLeftContent>
              </TextBox>
              <Button Name="ClearInventorySearch" Grid.Column="1" Classes="secondary" Content="Clear search" Click="ClearSearchClick" IsEnabled="{Binding HasSearchQuery}" />
             </Grid>
-            <TextBlock Classes="muted" Text="Ctrl+F or ⌘F to search · Escape in the search field to clear · All terms must match one target; matches keep their fleet and host context." />
+            <TextBlock Classes="muted" Text="Ctrl+F or ⌘F to search · Escape to clear · ID fragments need at least 8 characters. All terms must match one target; matches keep their fleet and host context." />
            </StackPanel>
            <Border Classes="divider" />
 
@@ -422,6 +422,17 @@
          <Border Name="InspectorCard" Classes="card" Padding="16" VerticalAlignment="Top"
           AutomationProperties.LandmarkType="Complementary" AutomationProperties.Name="Inspector">
           <StackPanel Spacing="12">
+           <StackPanel.Styles>
+            <!-- Canonical IDs use standard read-only text fields: keyboard focus, selection and copy are native. -->
+            <Style Selector="TextBox.identity">
+             <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+             <Setter Property="FontSize" Value="12.5" />
+             <Setter Property="TextWrapping" Value="Wrap" />
+             <Setter Property="AcceptsReturn" Value="False" />
+             <Setter Property="MinHeight" Value="30" />
+             <Setter Property="Padding" Value="8,5" />
+            </Style>
+           </StackPanel.Styles>
            <TextBlock Classes="eyebrow" Text="INSPECTOR" />
            <TextBlock Name="InspectorPrompt" Classes="secondary" Text="{Binding InspectorPrompt}" IsVisible="{Binding !HasInspectedTarget}" AutomationProperties.LiveSetting="Polite" />
 
@@ -453,6 +464,19 @@
              <TextBlock Grid.Row="4" Classes="key" Text="Registered" />
              <TextBlock Grid.Row="4" Grid.Column="1" Name="InspectedRegistrationTime" Classes="mono" Text="{Binding SelectedInstance.RegisteredAtText}" TextWrapping="Wrap" />
             </Grid>
+            <Border Classes="divider" />
+            <TextBlock Classes="h3" Text="Local metadata IDs" />
+            <TextBlock Name="InstanceIdentityNote" Classes="muted" Text="Read-only; select and copy. Assigned at local registration. Not proof of agent enrollment or host identity." />
+            <TextBlock Name="InspectedSharedFleetName" Classes="secondary" FontSize="12.5" IsVisible="{Binding SelectedInstance.HasSharedFleetName, FallbackValue=False}"
+             Text="Another fleet has the same name. Use the fleet ID to tell them apart." />
+            <StackPanel Spacing="4">
+             <Label Name="InspectedInstanceIdLabel" Content="Instance ID" Target="{Binding #InspectedInstanceId}" />
+             <TextBox Name="InspectedInstanceId" Classes="identity" IsReadOnly="True" Text="{Binding SelectedInstance.InstanceIdText, Mode=OneWay}" AutomationProperties.Name="Instance ID" />
+             <Label Name="InspectedInstanceHostIdLabel" Content="Host ID" Target="{Binding #InspectedInstanceHostId}" Margin="0,4,0,2" />
+             <TextBox Name="InspectedInstanceHostId" Classes="identity" IsReadOnly="True" Text="{Binding SelectedInstance.HostIdText, Mode=OneWay}" AutomationProperties.Name="Host ID" />
+             <Label Name="InspectedInstanceFleetIdLabel" Content="Fleet ID" Target="{Binding #InspectedInstanceFleetId}" Margin="0,4,0,2" />
+             <TextBox Name="InspectedInstanceFleetId" Classes="identity" IsReadOnly="True" Text="{Binding SelectedInstance.FleetIdText, Mode=OneWay}" AutomationProperties.Name="Fleet ID" />
+            </StackPanel>
             <Border Classes="divider" />
             <TextBlock Classes="h3" Text="Registered endpoints · metadata only, not probed" TextWrapping="Wrap" />
             <ItemsControl Name="InspectedEndpoints" ItemsSource="{Binding SelectedInstance.Endpoints}">
@@ -497,6 +521,18 @@
              <TextBlock Grid.Row="4" Classes="key" Text="Registered" />
              <TextBlock Grid.Row="4" Grid.Column="1" Name="InspectedParentRegistered" Classes="mono" Text="{Binding SelectedParent.RegisteredAtText}" TextWrapping="Wrap" />
             </Grid>
+            <Border Classes="divider" />
+            <TextBlock Classes="h3" Text="Local metadata IDs" />
+            <TextBlock Name="ParentIdentityNote" Classes="muted" Text="Read-only; select and copy. Assigned at local registration. Not proof of agent enrollment or host identity." />
+            <TextBlock Name="InspectedParentSharedFleetName" Classes="secondary" FontSize="12.5" IsVisible="{Binding SelectedParent.HasSharedFleetName, FallbackValue=False}"
+             Text="Another fleet has the same name. Use the fleet ID to tell them apart." />
+            <StackPanel Spacing="4">
+             <Label Name="InspectedParentHostIdLabel" Content="Host ID" Target="{Binding #InspectedParentHostId}" IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}" />
+             <TextBox Name="InspectedParentHostId" Classes="identity" IsReadOnly="True" Text="{Binding SelectedParent.HostIdText, Mode=OneWay}" AutomationProperties.Name="Host ID"
+              IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}" />
+             <Label Name="InspectedParentFleetIdLabel" Content="Fleet ID" Target="{Binding #InspectedParentFleetId}" Margin="0,4,0,2" />
+             <TextBox Name="InspectedParentFleetId" Classes="identity" IsReadOnly="True" Text="{Binding SelectedParent.FleetIdText, Mode=OneWay}" AutomationProperties.Name="Fleet ID" />
+            </StackPanel>
             <Border Classes="divider" />
             <TextBlock Classes="h3" Text="Local snapshot" />
             <TextBlock Name="InspectedParentSnapshotTime" Classes="mono" Text="{Binding SelectedParent.SnapshotReadAtText}" TextWrapping="Wrap" />
@@ -618,9 +654,9 @@
         <TextBox Name="ServiceNameInput" Classes="mono" Text="{Binding ServiceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="systemd service name" AutomationProperties.Name="Service metadata name" />
         <Grid Name="PortFields" ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto">
          <Label Name="JavaPortLabel" Content="_Java TCP port (blank to omit)" Target="{Binding #JavaPortInput}" />
-         <TextBox Grid.Row="1" Name="JavaPortInput" Classes="mono" Text="{Binding JavaPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Java TCP port (blank to omit)" AutomationProperties.Name="Java TCP port" />
+         <TextBox Grid.Row="1" Name="JavaPortInput" Classes="mono" Text="{Binding JavaPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="e.g. 25565" AutomationProperties.Name="Java TCP port" />
          <Label Grid.Column="2" Name="BedrockPortLabel" Content="_Bedrock UDP port (blank to omit)" Target="{Binding #BedrockPortInput}" />
-         <TextBox Grid.Row="1" Grid.Column="2" Name="BedrockPortInput" Classes="mono" Text="{Binding BedrockPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Bedrock UDP port (blank to omit)" AutomationProperties.Name="Bedrock UDP port" />
+         <TextBox Grid.Row="1" Grid.Column="2" Name="BedrockPortInput" Classes="mono" Text="{Binding BedrockPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="e.g. 19132" AutomationProperties.Name="Bedrock UDP port" />
         </Grid>
         <TextBlock Classes="muted" Text="At least one endpoint. Each supplied port is a decimal integer from 1 to 65535. Java TCP and Bedrock UDP are separate even when the numbers match." />
         <TextBlock Name="InstanceRegistrationHint" Classes="secondary" FontSize="12.5" Text="{Binding InstanceRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

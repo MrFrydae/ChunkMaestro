@@ -111,13 +111,18 @@ does not change registration parents, and remains available on the retained
 snapshot after a reload failure. A successful reload reapplies the current query.
 This is inventory filtering; the global command palette remains unimplemented.
 
+Search also matches canonical fleet, host and instance IDs (lowercase hyphenated
+`D` format, matched case-insensitively) on each target's own ancestor path; see
+[Local identity and duplicate names](#local-identity-and-duplicate-names-issue-52).
+
 ## Registered instance inspector
 
 Selecting a fleet or host row in **All items** inspects that parent: its fleet,
 address, host/instance counts, registration time (hosts only) and the snapshot
 read time. Parent selection is rebound by stable ID after reload and cleared when
 the parent disappears. Parents are never matched by name, and inspecting one never
-sets a registration parent.
+sets a registration parent. A fleet is matched by its fleet ID and a host by its
+host ID, so a host that moves to another fleet stays selected with fresh ancestry.
 
 The **Instances** view is a labeled, keyboard-selectable instance list
 (Q25/Q120/Q128/Q129/Q130/Q132/Q141/Q144/Q164, bounded metadata subset).
@@ -140,6 +145,45 @@ have explicit cached-state notices; closing prevents late snapshot publication.
 Headless control/keyboard/fault tests cover these transitions. This is not the full
 Q129 metrics/actions surface, persistent default-view preferences, native
 screen-reader acceptance or a Windows/macOS runtime acceptance result.
+
+## Local identity and duplicate names (issue #52)
+
+Bounded Q120/Q132/Q141/Q164/Q191 follow-up to the retained UX05 finding: two
+empty fleets with the same name looked identical in **All items** and the
+read-only inspector, although registration selectors already wrote by typed ID.
+
+- **Inspector IDs:** the instance inspector shows its Instance ID, Host ID and
+  Fleet ID. A host shows its Host ID and its fleet's Fleet ID; a fleet, including
+  an empty one, shows its Fleet ID. Each value is a read-only text field with a
+  visible label targeting it and the same automation name; its note explicitly
+  explains that it is read-only and can be selected and copied. Keyboard focus,
+  select-all and copy use the standard native text-field behavior; typing, cut and
+  paste cannot change it. The section states that these are local metadata IDs
+  assigned at registration, not proof of agent enrollment or host identity.
+- **Duplicate fleet names:** names that match ignoring case (the same rule as the
+  registration selectors, which now share the formatter) get
+  `Name · Fleet ID: <id>` labels. The **All items** fleet row keeps the raw
+  name as its title and adds the ID to its context; host and instance rows,
+  **Instances** context lines, automation names and the inspector header use the
+  same label, and the inspector adds a short notice. Unique names are shown as
+  before. Labels are computed from the complete snapshot on each successful read,
+  never from search results, and are never used for selection or joins.
+- **ID search:** literal case-insensitive search also matches canonical IDs on a
+  target's own path. A fleet ID shows that fleet's subtree, a host ID shows the
+  host's subtree with its fleet, and an instance ID shows that instance with its
+  ancestors. All terms must still match one target path, so a sibling's ID, name or
+  service never combines with another target. To avoid short name or port terms
+  matching random hexadecimal digits, ID matching needs at least 8 characters (for
+  example, a full leading group). The visible search hint explains this limit. There is no query syntax: braces, prefixes or the undashed
+  form are not recognized. A fleet, host and instance that happen to share GUID
+  bytes all match the same literal text, but selection remains typed by kind.
+- Search and inspection perform no storage I/O and never change registration
+  parents or drafts. Existing reload, failed-read, uncertain-write, focus-recovery,
+  scrolling and selection-contrast behavior is unchanged.
+
+Not implemented: bundled JetBrains Mono for identifiers (Q123; system monospace is
+used), copy buttons, query syntax, or any enrollment/host-identity proof. Native
+screen-reader output and Windows runtime behavior remain unverified for this change.
 
 ## Registration guidance
 
@@ -167,7 +211,9 @@ Fleet registration needs a name; host registration needs a selected fleet, name
 and address; instance registration needs a selected host, instance/service names
 and at least one endpoint. Java TCP and Bedrock UDP ports can each be omitted
 with blank/whitespace input; supplied ports must be invariant unsigned decimal
-integers from 1 through 65535, without signs or surrounding spaces. Persistent
+integers from 1 through 65535, without signs or surrounding spaces. Port fields
+show compact example placeholders (`e.g. 25565`, `e.g. 19132`); their persistent
+labels keep the edition, transport and "blank to omit" hint. Persistent
 hints also provide automation help text, and parent labels target their selectors.
 
 Buttons react to edits and parent selections while retaining the global busy,

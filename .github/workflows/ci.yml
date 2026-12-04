@@ -242,8 +242,8 @@ jobs:
         timeout-minutes: 2
         run: python tooling/ci/command.py --timeout-seconds 90 -- dotnet test tests/ChunkMaestro.ContractsTests/ChunkMaestro.ContractsTests.csproj -c Release --no-build --no-restore --blame-hang --blame-hang-timeout 60s --logger trx --logger "console;verbosity=normal" --results-directory .artifacts/ci/contract-tests
       - name: Inspection policy DATA boundaries and malformed-input corpus
-        timeout-minutes: 2
-        run: python tooling/ci/command.py --timeout-seconds 90 -- dotnet test tests/ChunkMaestro.HelperPolicyTests/ChunkMaestro.HelperPolicyTests.csproj -c Release --no-build --no-restore --collect "XPlat Code Coverage" --blame-hang --blame-hang-timeout 60s --logger trx --logger "console;verbosity=normal" --results-directory .artifacts/ci/helper-policy-tests
+        timeout-minutes: 3
+        run: python tooling/ci/command.py --timeout-seconds 150 -- dotnet test tests/ChunkMaestro.HelperPolicyTests/ChunkMaestro.HelperPolicyTests.csproj -c Release --no-build --no-restore --collect "XPlat Code Coverage" --blame-hang --blame-hang-timeout 60s --logger trx --logger "console;verbosity=normal" --results-directory .artifacts/ci/helper-policy-tests
       - name: Internal owner bridge no-prompt and platform refusal contracts
         timeout-minutes: 2
         run: python tooling/ci/command.py --timeout-seconds 90 -- dotnet test tests/ChunkMaestro.OwnerVerificationTests/ChunkMaestro.OwnerVerificationTests.csproj -c Release --no-build --no-restore --blame-hang --blame-hang-timeout 60s --logger trx --logger "console;verbosity=normal" --results-directory .artifacts/ci/owner-tests

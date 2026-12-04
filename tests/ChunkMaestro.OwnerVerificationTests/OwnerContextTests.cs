@@ -89,9 +89,12 @@ public sealed class OwnerContextTests
         };
         using Process process = Process.Start(info)!;
         Assert.True(process.WaitForExit(30000));
-        Assert.Equal(0, process.ExitCode);
-        Assert.Equal("native assertions: 325\n", process.StandardOutput.ReadToEnd());
-        Assert.Equal("", process.StandardError.ReadToEnd());
+        string output = process.StandardOutput.ReadToEnd();
+        string error = process.StandardError.ReadToEnd();
+        Assert.True(process.ExitCode == 0,
+            $"Native owner harness exited {process.ExitCode}.\nstdout:\n{output}\nstderr:\n{error}");
+        Assert.Equal("native assertions: 325\n", output);
+        Assert.Equal("", error);
     }
 
     [MacFact]
