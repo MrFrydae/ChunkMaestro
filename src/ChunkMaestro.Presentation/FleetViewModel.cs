@@ -20,6 +20,9 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     private string error = "";
     private string searchQuery = "";
     private InventorySearchIndex? searchIndex;
+    private InstanceInspectorEntry? selectedInstance;
+    private IReadOnlyList<InstanceInspectorEntry> visibleInstances = [];
+    private int totalInstances;
     private int totalItems;
     private int visibleItems;
     private string fleetName = "";
@@ -49,6 +52,30 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     {
         get;
     } = [];
+    public IReadOnlyList<InstanceInspectorEntry> VisibleInstances => visibleInstances;
+    public InstanceInspectorEntry? SelectedInstance
+    {
+        get => selectedInstance;
+        set
+        {
+            // Resolve identity against this view's current snapshot, never caller-supplied details.
+            selectedInstance = value is null ? null : VisibleInstances.FirstOrDefault(instance => instance.Id == value.Id);
+            Changed();
+            Changed(nameof(HasInspectedInstance));
+            Changed(nameof(InspectorPrompt));
+        }
+    }
+    public bool HasInspectedInstance => SelectedInstance is not null;
+    public string InspectorPrompt => HasInspectedInstance ? "" :
+        searchIndex is null ? "Open local storage, then select a registered instance to inspect its cached metadata." :
+        totalInstances == 0 ? "No instances are registered. Register a fleet and host, then an instance below." :
+        VisibleInstances.Count == 0 ? "No instances match this search. Clear search to select an instance." :
+        "Select a registered instance above to inspect its cached metadata.";
+    public string InspectorNotice => closing ? "Local storage is closing. Retained cached details only; remote state is unknown." :
+        busy ? "Local storage action pending. Displaying the previous cached snapshot; remote state is unknown." :
+        writeNeedsReload ? "Cached details may be stale. Registration outcome is unknown. Reload successfully and check saved metadata before registering again." :
+        HasReadFailure ? "Cached details may be stale. Local reload failed; previous snapshot retained. Reload successfully before registering. Remote state is unknown." :
+        "Read-only local metadata. Snapshot read time is not a host contact. Selection does not enroll or authorize operations.";
     public string SearchQuery
     {
         get => searchQuery;
@@ -288,6 +315,7 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             searchIndex = new InventorySearchIndex(snapshot);
             InventorySearchResult all = searchIndex.Filter("");
             totalItems = all.ItemCount;
+            totalInstances = all.Instances.Count;
             foreach (string row in all.Rows)
             {
                 Rows.Add(row);
@@ -308,6 +336,7 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     private void RefreshSearch()
     {
         InventorySearchResult? result = searchIndex?.Filter(SearchQuery);
+        InstanceId? selectedId = SelectedInstance?.Id;
         VisibleRows.Clear();
         visibleItems = result?.ItemCount ?? 0;
         if (result is not null)
@@ -318,6 +347,10 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             }
         }
 
+        visibleInstances = result?.Instances ?? [];
+        Changed(nameof(VisibleInstances));
+        // A native selector may clear its binding during item replacement. Rebind by the saved ID.
+        SelectedInstance = visibleInstances.FirstOrDefault(instance => instance.Id == selectedId);
         Changed(nameof(HasSearchQuery));
         Changed(nameof(HasNoSearchResults));
         Changed(nameof(SearchSummary));
@@ -368,6 +401,7 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         Changed(nameof(CanRegister));
         Changed(nameof(CanReload));
         NotifyRegistrationGuidance();
+        Changed(nameof(InspectorNotice));
     }
 
     private void SetRegistrationValue<T>(ref T field, T value, [CallerMemberName] string? name = null)

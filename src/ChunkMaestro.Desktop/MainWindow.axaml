@@ -38,8 +38,39 @@
      <TextBlock Name="SearchSummary" Text="{Binding SearchSummary}" AutomationProperties.LiveSetting="Polite" />
      <TextBlock Name="EmptyState" IsVisible="{Binding IsEmpty}" Text="No registered targets to display. Open local storage, then register metadata below. No hosts are discovered automatically." />
      <TextBlock Name="NoSearchResults" IsVisible="{Binding HasNoSearchResults}" Text="No registered targets match this search. Clear search to view the full inventory." />
+     <Border BorderThickness="1" BorderBrush="{DynamicResource ShellAccent}" CornerRadius="8" Padding="16">
+      <StackPanel Spacing="8">
+       <TextBlock Text="Registered instance inspector" FontSize="18" FontWeight="SemiBold" />
+       <Label Name="InstanceInspectorLabel" Content="Inspect registered i_nstance" Target="{Binding #InstanceInspectorSelector}" />
+       <ListBox Name="InstanceInspectorSelector" ItemsSource="{Binding VisibleInstances}" SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"
+        MaxHeight="160" HorizontalAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+        AutomationProperties.Name="Inspect registered instance" AutomationProperties.HelpText="Select with arrow keys to inspect read-only cached metadata. Registration parents are unchanged.">
+        <ListBox.ItemTemplate>
+         <DataTemplate x:DataType="p:InstanceInspectorEntry">
+          <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+         </DataTemplate>
+        </ListBox.ItemTemplate>
+       </ListBox>
+       <TextBlock Name="InspectorPrompt" Text="{Binding InspectorPrompt}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+       <TextBlock Name="InspectorNotice" Text="{Binding InspectorNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+       <StackPanel Name="InstanceInspectorDetails" IsVisible="{Binding HasInspectedInstance}" Spacing="6">
+        <TextBlock Name="InspectedInstanceName" Text="{Binding SelectedInstance.InstanceName, StringFormat='Instance · {0}'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedFleetName" Text="{Binding SelectedInstance.FleetName, StringFormat='Fleet · {0}'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedHostName" Text="{Binding SelectedInstance.HostName, StringFormat='Host · {0}'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedHostAddress" Text="{Binding SelectedInstance.HostAddress, StringFormat='Host address · {0}'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedServiceName" Text="{Binding SelectedInstance.ServiceName, StringFormat='Service metadata · {0}'}" TextWrapping="Wrap" />
+        <TextBlock Text="Registered endpoints · Metadata only; no connectivity checks" TextWrapping="Wrap" />
+        <ItemsControl Name="InspectedEndpoints" ItemsSource="{Binding SelectedInstance.Endpoints}">
+         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Name="InspectedRegistrationTime" Text="{Binding SelectedInstance.RegisteredAt, StringFormat='Instance registered at · {0:O}'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedSnapshotTime" Text="{Binding SelectedInstance.SnapshotReadAt, StringFormat='Local snapshot read at · {0:O} · NOT a host contact'}" TextWrapping="Wrap" />
+        <TextBlock Name="InspectedUnknownStatus" Text="Enrollment: not enrolled / unknown · Health: unknown (not probed) · Last host contact: unavailable · Players, TPS/MSPT, memory and alerts: unavailable." TextWrapping="Wrap" />
+       </StackPanel>
+      </StackPanel>
+     </Border>
      <ItemsControl Name="InventoryRows" ItemsSource="{Binding VisibleRows}">
-      <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Margin="0,4" /></DataTemplate></ItemsControl.ItemTemplate>
+      <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Margin="0,4" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
      </ItemsControl>
      <TextBlock Text="Status / last contact: unknown · Uptime, players, TPS/MSPT, CPU, RAM, heap, disk, latency and alerts: unavailable. No agent transport or probes are implemented." />
      <Button Name="RemoteOperations" Content="Remote operations unavailable — agent enrollment and authorization required" IsEnabled="{Binding CanOperate}" />
