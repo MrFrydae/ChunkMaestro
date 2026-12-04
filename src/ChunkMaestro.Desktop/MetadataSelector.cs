@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ChunkMaestro.Domain;
+using ChunkMaestro.Presentation;
 
 namespace ChunkMaestro.Desktop;
 
@@ -50,9 +51,8 @@ public sealed class MetadataSelector : ComboBox
 
     private string DescribeFleet(Fleet fleet)
     {
-        bool duplicate = FleetContext?.Any(other => other.Id != fleet.Id &&
-            string.Equals(other.Name, fleet.Name, StringComparison.OrdinalIgnoreCase)) == true;
-        return duplicate ? $"{fleet.Name} · Fleet ID: {fleet.Id.Value:D}" : fleet.Name;
+        // Shared with inventory rows and inspectors so duplicate-name labels stay identical.
+        return InventoryIdentity.FleetLabel(fleet, FleetContext);
     }
 
     private string DescribeHost(Host host)
