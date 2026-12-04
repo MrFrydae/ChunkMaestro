@@ -233,6 +233,7 @@ public sealed partial class FleetViewModel(Func<bool, Task<IFleetInventory>> ope
             NotifyErrorPresentation();
             Changed();
             Changed(nameof(HasError));
+            Changed(nameof(InventoryBannerText));
         }
     }
 

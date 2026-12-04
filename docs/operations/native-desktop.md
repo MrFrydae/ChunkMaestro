@@ -394,3 +394,15 @@ skipped). The lead also scrolled the actual native macOS in-memory fixture with
 20 instances, selected a lower row and verified the inspector remained visible.
 Native search selection used dark ink on the accent fill in Dark mode. These are
 bounded native observations, not Windows, screen-reader speech or installer proof.
+
+Security recheck SR-01 at 14425b7 found the consolidated read-failure banner hid
+its sanitized failure-class recovery instructions. The banner now includes the
+existing mapped error sentence in the same assertive text region, with notification
+when that error changes. This also applies when an uncertain-write gate takes
+precedence over a subsequent failed manual read. Generic exception text is never
+rendered; the fixed storage-class messages remain authoritative. Six regressions
+cover first read and cached reload, StorageUnavailable and raw I/O, both pages,
+a failed reload after an uncertain write, replacement failure guidance and
+successful manual recovery without another write. All six fail before the fix
+and pass afterward. The original security FAIL remains historical; independent
+changed-head rechecking is required.

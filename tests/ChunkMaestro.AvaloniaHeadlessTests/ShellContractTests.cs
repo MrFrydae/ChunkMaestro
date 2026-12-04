@@ -23,6 +23,95 @@ namespace ChunkMaestro.AvaloniaHeadlessTests;
 public sealed class ShellContractTests
 {
     [AvaloniaTheory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    public async Task SingleReadRecoveryBannerRetainsSanitizedFailureGuidanceOnBothPages(bool firstRead, bool rawIo, bool afterUncertainWrite)
+    {
+        ShellInventory store = ShellInventory.WithEmptyParents();
+        Exception failure = rawIo
+            ? new IOException("POISON private SQL path")
+            : new FleetStorageException(StorageFailure.StorageUnavailable, "POISON private SQL path");
+        if (firstRead)
+        {
+            store.ReadFailure = failure;
+        }
+
+        await using FleetViewModel model = Create(store);
+        MainWindow window = Show(model);
+        try
+        {
+            await model.OpenAsync();
+            int writes = 0;
+            if (!firstRead)
+            {
+                if (afterUncertainWrite)
+                {
+                    ShellDriver.OpenRegistration(window, RegistrationKind.Fleet);
+                    model.FleetName = "Saved before response loss";
+                    store.FailAfterWrite = true;
+                    await ClickAndWaitAsync(model, window.FindControl<Button>("RegisterFleet")!);
+                    writes = 1;
+                }
+
+                store.ReadFailure = failure;
+                await model.ReloadAsync();
+            }
+
+            ShellDriver.Drain();
+            Assert.True(model.HasReadFailure);
+            Assert.Equal(!firstRead, model.HasSnapshot);
+            Assert.Equal(afterUncertainWrite, model.IsWriteRecoveryRequired);
+            Assert.False(model.CanRegister);
+            TextBlock detail = window.FindControl<TextBlock>("InventoryBannerText")!;
+            string guidance = rawIo
+                ? "Preserve existing storage for recovery."
+                : "Preserve the database, sidecars and recovery backups; use reviewed recovery with a compatible application.";
+            ShellSection[] sections = [ShellSection.Inventory, ShellSection.LocalStorage];
+            foreach (ShellSection section in sections)
+            {
+                model.ActiveSection = section;
+                ShellDriver.Drain();
+                Assert.True(detail.IsEffectivelyVisible);
+                Assert.Contains(guidance, detail.Text, StringComparison.Ordinal);
+                Assert.Contains(model.Error, detail.Text, StringComparison.Ordinal);
+                Assert.DoesNotContain("POISON", detail.Text, StringComparison.Ordinal);
+                Assert.False(window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
+                Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(detail));
+                if (afterUncertainWrite)
+                {
+                    Assert.Contains("may or may not have been saved", detail.Text, StringComparison.Ordinal);
+                }
+            }
+
+            // A different failure while the read gate remains set must update the same live region.
+            store.ReadFailure = new FleetStorageException(StorageFailure.ControllerInUse, "POISON controller detail");
+            await model.ReloadAsync();
+            ShellDriver.Drain();
+            Assert.Contains("Another desktop session holds this store. Close it before retrying.", detail.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("POISON", detail.Text, StringComparison.Ordinal);
+            Assert.False(window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
+            Assert.False(model.CanRegister);
+            Assert.Equal(writes, store.Writes);
+            store.ReadFailure = null;
+            await model.ReloadAsync();
+            ShellDriver.Drain();
+            Assert.True(model.CanRegister);
+            Assert.False(model.HasReadFailure);
+            Assert.Equal("", model.Error);
+            Assert.DoesNotContain("Another desktop session", detail.Text, StringComparison.Ordinal);
+            Assert.Equal(writes, store.Writes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(1280, 800)]
     [InlineData(1440, 900)]
     public async Task ScrollingTwentyInstancesKeepsTheDockedInspectorVisible(int width, int height)
@@ -1028,6 +1117,7 @@ public sealed class ShellContractTests
         public int Disposals;
         public bool FailDispose;
         public bool FailReadAfterWrite;
+        public Exception? ReadFailure;
         public bool FailAfterWrite;
         public Exception? WriteFailure;
         public TaskCompletionSource? WriteRelease;
@@ -1054,6 +1144,11 @@ public sealed class ShellContractTests
             if (ReadRelease is not null)
             {
                 await ReadRelease.Task;
+            }
+
+            if (ReadFailure is not null)
+            {
+                throw ReadFailure;
             }
 
             return await Memory.ReadAsync(cancellationToken);

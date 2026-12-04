@@ -242,14 +242,23 @@ public sealed partial class FleetViewModel
         busy ? "Local storage action in progress" :
         inventory is null ? "Local storage closed" : "Local inventory only";
 
-    public string InventoryBannerText => closing ? "Local work finishes before the store is released. Nothing new is started or published." :
-        writeNeedsReload ? "The last registration may or may not have been saved. Registration is blocked until a successful manual reload. Check the saved metadata before registering again; nothing is retried automatically." :
-        HasReadFailure ? (HasSnapshot
-            ? "The last local read failed, so the displayed snapshot may be stale. Registration is blocked until a successful reload. If you just registered metadata, it may already be saved; reload and check before registering again."
-            : "The store is open but no snapshot was read. Reload to try again; existing storage is preserved.") :
-        busy ? "The previous cached snapshot remains visible and inspectable while local work runs." :
-        inventory is null ? "Open local storage to read registered metadata. No hosts are discovered automatically." :
-        "Registration records local metadata only. It does not contact a host, enroll an agent or authorize remote operations.";
+    public string InventoryBannerText
+    {
+        get
+        {
+            string guidance = closing ? "Local work finishes before the store is released. Nothing new is started or published." :
+                writeNeedsReload ? "The last registration may or may not have been saved. Registration is blocked until a successful manual reload. Check the saved metadata before registering again; nothing is retried automatically." :
+                HasReadFailure ? (HasSnapshot
+                    ? "The last local read failed, so the displayed snapshot may be stale. Registration is blocked until a successful reload. If you just registered metadata, it may already be saved; reload and check before registering again."
+                    : "The store is open but no snapshot was read. Reload to try again; existing storage is preserved.") :
+                busy ? "The previous cached snapshot remains visible and inspectable while local work runs." :
+                inventory is null ? "Open local storage to read registered metadata. No hosts are discovered automatically." :
+                "Registration records local metadata only. It does not contact a host, enroll an agent or authorize remote operations.";
+            // Keep the sanitized failure-class recovery instructions in the one visible live
+            // region, including a failed reload while an uncertain-write gate has precedence.
+            return HasReadFailure && HasError && !closing ? $"{guidance} {Error}" : guidance;
+        }
+    }
 
     public bool IsInventoryBannerError => writeNeedsReload && !closing;
     public bool IsInventoryBannerCaution => !IsInventoryBannerError && (closing || HasReadFailure);
