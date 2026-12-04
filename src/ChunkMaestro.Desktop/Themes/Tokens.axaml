@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Semantic shell tokens. Light and dark are tuned independently around the owner-selected
+    off-white #FAFAF9 / graphite #242427 surfaces and #2563EB / #60A5FA accents (Q116-Q119, Q125).
+    High-contrast and colorblind variants are not implemented in this slice. Status always uses text.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="ShellSurface">#FAFAF9</SolidColorBrush>
+      <SolidColorBrush x:Key="ShellAccent">#2563EB</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceNav">#F1F1EF</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfacePanel">#FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceRaised">#F5F5F4</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceHover">#EAECEF</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceSelected">#EBF1FF</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceScrim">#66101114</SolidColorBrush>
+      <SolidColorBrush x:Key="BorderSubtle">#DEDFDF</SolidColorBrush>
+      <SolidColorBrush x:Key="BorderControl">#8C919C</SolidColorBrush>
+      <SolidColorBrush x:Key="TextPrimary">#1F2328</SolidColorBrush>
+      <SolidColorBrush x:Key="TextSecondary">#414651</SolidColorBrush>
+      <SolidColorBrush x:Key="TextMuted">#555A65</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentText">#1D4ED8</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentInk">#FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentHover">#1D4ED8</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoSurface">#EFF6FF</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoBorder">#93C5FD</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoText">#1D4ED8</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionSurface">#FEF3C7</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionBorder">#D97706</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionText">#854D0E</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorSurface">#FEE4E2</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorBorder">#DC2626</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorText">#B42318</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledSurface">#ECEEF0</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledText">#555A65</SolidColorBrush>
+      <!-- Fluent control resource overrides: legible disabled text and 3:1 control boundaries. -->
+      <SolidColorBrush x:Key="ButtonBackgroundDisabled">#ECEEF0</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonForegroundDisabled">#555A65</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonBorderBrushDisabled">#C9CCD1</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrush">#8C919C</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#62666F</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundDisabled">#555A65</SolidColorBrush>
+      <SolidColorBrush x:Key="ComboBoxBorderBrush">#8C919C</SolidColorBrush>
+      <SolidColorBrush x:Key="ComboBoxForegroundDisabled">#555A65</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked">#8C919C</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxForegroundUncheckedDisabled">#555A65</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxForegroundCheckedDisabled">#555A65</SolidColorBrush>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="ShellSurface">#242427</SolidColorBrush>
+      <SolidColorBrush x:Key="ShellAccent">#60A5FA</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceNav">#1C1D20</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfacePanel">#2B2D31</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceRaised">#32353B</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceHover">#383B42</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceSelected">#23364D</SolidColorBrush>
+      <SolidColorBrush x:Key="SurfaceScrim">#99000000</SolidColorBrush>
+      <SolidColorBrush x:Key="BorderSubtle">#3A3D45</SolidColorBrush>
+      <SolidColorBrush x:Key="BorderControl">#767B86</SolidColorBrush>
+      <SolidColorBrush x:Key="TextPrimary">#F0F1F4</SolidColorBrush>
+      <SolidColorBrush x:Key="TextSecondary">#C8CCD4</SolidColorBrush>
+      <SolidColorBrush x:Key="TextMuted">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentText">#93C5FD</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentInk">#0B1526</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentHover">#93C5FD</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoSurface">#1D2D44</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoBorder">#3B82F6</SolidColorBrush>
+      <SolidColorBrush x:Key="InfoText">#93C5FD</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionSurface">#3A2E1A</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionBorder">#F59E0B</SolidColorBrush>
+      <SolidColorBrush x:Key="CautionText">#FCD34D</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorSurface">#3F2327</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorBorder">#F87171</SolidColorBrush>
+      <SolidColorBrush x:Key="ErrorText">#FCA5A5</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledSurface">#2E3036</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledText">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonBackgroundDisabled">#2E3036</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonForegroundDisabled">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonBorderBrushDisabled">#454850</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrush">#767B86</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#9A9FAA</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundDisabled">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="ComboBoxBorderBrush">#767B86</SolidColorBrush>
+      <SolidColorBrush x:Key="ComboBoxForegroundDisabled">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked">#767B86</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxForegroundUncheckedDisabled">#AEB3BE</SolidColorBrush>
+      <SolidColorBrush x:Key="CheckBoxForegroundCheckedDisabled">#AEB3BE</SolidColorBrush>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- System fonts until bundled Inter / JetBrains Mono pass license review (Q123). -->
+  <FontFamily x:Key="MonoFont">JetBrains Mono, Cascadia Mono, SF Mono, Menlo, Consolas, Courier New</FontFamily>
+
+  <!-- Lucide-style outline geometry drawn on a 24-unit grid by ShellIcon (original paths). -->
+  <StreamGeometry x:Key="IconInventory">M4 4h6v6H4z M14 4h6v6h-6z M14 14h6v6h-6z M4 14h6v6H4z</StreamGeometry>
+  <StreamGeometry x:Key="IconDatabase">M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3</StreamGeometry>
+  <StreamGeometry x:Key="IconPlus">M12 5v14 M5 12h14</StreamGeometry>
+  <StreamGeometry x:Key="IconFleet">M12 3l9 4.5-9 4.5-9-4.5z M3 12l9 4.5 9-4.5 M3 16.5l9 4.5 9-4.5</StreamGeometry>
+  <StreamGeometry x:Key="IconHost">M3 14h18v6H3z M3 14l3-9h12l3 9 M7 17h0.01</StreamGeometry>
+  <StreamGeometry x:Key="IconInstance">M4 4h16v7H4z M4 13h16v7H4z M8 7.5h0.01 M8 16.5h0.01</StreamGeometry>
+  <StreamGeometry x:Key="IconSearch">M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0z M21 21l-5-5</StreamGeometry>
+  <StreamGeometry x:Key="IconLock">M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4</StreamGeometry>
+  <StreamGeometry x:Key="IconInfo">M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0z M12 16v-4 M12 8h0.01</StreamGeometry>
+  <StreamGeometry x:Key="IconWarning">M12 3l10 18H2z M12 9v5 M12 17.5h0.01</StreamGeometry>
+  <StreamGeometry x:Key="IconRefresh">M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5</StreamGeometry>
+  <StreamGeometry x:Key="IconUnknown">M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0z M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-0.6 0.3-1 0.9-1 1.6v0.6 M12 17h0.01</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M6 6l12 12 M18 6L6 18</StreamGeometry>
+  <StreamGeometry x:Key="IconLogo">M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5</StreamGeometry>
+</ResourceDictionary>

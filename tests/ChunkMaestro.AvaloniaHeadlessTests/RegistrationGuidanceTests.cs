@@ -33,11 +33,16 @@ public sealed class RegistrationGuidanceTests
         Assert.Equal("New fleet", fixture.Model.FleetName);
         fixture.AssertReady("Fleet");
         Assert.Empty(fixture.Store.Memory.Fleets);
-        fixture.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-        fixture.Window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        ShellDriver.Press(fixture.Window, Key.Tab);
+        Assert.True(fixture.Window.FindControl<Button>("CloseFleetRegistration")!.IsFocused);
+        ShellDriver.Press(fixture.Window, Key.Tab);
         Assert.True(fixture.Button("Fleet").IsFocused);
         await ClickAsync(fixture.Model, fixture.Button("Fleet"));
         Assert.Equal("New fleet", Assert.Single(fixture.Store.Memory.Fleets).Name);
+        // Success closes the dialog and returns focus to the sidebar entry that opened it.
+        Assert.False(fixture.Model.IsRegistrationOpen);
+        ShellDriver.Drain();
+        Assert.True(fixture.Window.FindControl<Button>("OpenFleetRegistration")!.IsFocused);
         // Registering a fleet does not select it or invent a host/enrollment.
         fixture.AssertDisabled("Host", "parent fleet");
         Assert.Empty(fixture.Store.Memory.Hosts);
@@ -196,6 +201,7 @@ public sealed class RegistrationGuidanceTests
         await using RegistrationFixture fixture = new();
         await fixture.Model.OpenAsync();
         fixture.FillReadyFields();
+        fixture.Open("Fleet");
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Store.WriteRelease = release;
         Task writing = fixture.Model.RegisterFleetAsync();
@@ -204,6 +210,11 @@ public sealed class RegistrationGuidanceTests
         try
         {
             fixture.AssertAllDisabled("Wait for the current local storage action");
+            // A write in flight cannot be dismissed, re-submitted or escaped from.
+            Assert.False(fixture.Window.FindControl<Button>("CloseFleetRegistration")!.IsEffectivelyEnabled);
+            ShellDriver.Press(fixture.Window, Key.Escape);
+            Assert.Equal(RegistrationKind.Fleet, fixture.Model.ActiveRegistration);
+            Assert.False(fixture.Model.CloseRegistration());
             fixture.Model.FleetName = "Changed while busy";
             fixture.Model.HostAddress = "changed.invalid";
             fixture.Model.JavaPort = "1";
@@ -242,9 +253,19 @@ public sealed class RegistrationGuidanceTests
         }
         else
         {
+            // Reload is reached from the inventory page, so the draft dialog is dismissed first.
+            fixture.CloseRegistration();
             fixture.Store.Memory.FailRead = true;
             await fixture.Model.ReloadAsync();
             fixture.AssertAllDisabled("stale");
+        }
+        Assert.False(fixture.Model.IsRegistrationOpen);
+        ShellDriver.Drain();
+        if (unknownWrite)
+        {
+            // The disabled opener cannot take focus back; the actionable recovery is a manual reload.
+            Assert.True(fixture.Window.FindControl<Button>("Reload")!.IsFocused);
+            Assert.Equal("Draft fleet", fixture.Model.FleetName);
         }
         Assert.Equal(cached, fixture.Model.Rows);
         Assert.Equal(unknownWrite ? 1 : 0, fixture.Store.Writes);
@@ -293,6 +314,13 @@ public sealed class RegistrationGuidanceTests
         Assert.Single(fixture.Store.Memory.Hosts);
         string error = fixture.Window.FindControl<TextBlock>("Error")!.Text!;
         Assert.Equal("Check names, selected parents, addresses and ports. The registration may conflict with existing metadata.", error);
+        Assert.Equal(RegistrationKind.Host, fixture.Model.ActiveRegistration);
+        TextBlock dialogError = fixture.Window.FindControl<TextBlock>("HostRegistrationError")!;
+        Assert.True(dialogError.IsEffectivelyVisible);
+        Assert.Equal(error, dialogError.Text);
+        // Announce in the active modal; its disabled background must not duplicate the error.
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(dialogError));
+        Assert.False(fixture.Window.FindControl<Border>("ErrorBanner")!.IsEffectivelyVisible);
         fixture.AssertReady("Host");
         fixture.Input("HostAddress").Text = "";
         fixture.AssertDisabled("Host", "IP address or DNS name");
@@ -303,6 +331,7 @@ public sealed class RegistrationGuidanceTests
         fixture.Store.WriteFailure = null;
         await ClickAsync(fixture.Model, fixture.Button("Host"));
         Assert.Equal("", fixture.Model.Error);
+        Assert.False(fixture.Model.IsRegistrationOpen);
         Assert.Equal(2, fixture.Store.Memory.Hosts.Count);
         Assert.Contains("not a host contact", fixture.Model.Status, StringComparison.Ordinal);
         Assert.False(fixture.Model.CanOperate);
@@ -335,22 +364,27 @@ public sealed class RegistrationGuidanceTests
             Assert.Same(selector, fixture.Window.FindControl<Label>(parent + "SelectorLabel")!.Target);
             Assert.Equal(fixture.Hint(parent == "Fleet" ? "Host" : "Instance").Text, AutomationProperties.GetHelpText(selector));
         }
-        Assert.True(fixture.Input("FleetName").Focus());
-        foreach (string name in new string[]
-        {
-            "RegisterFleet", "FleetSelector", "HostNameInput", "HostAddressInput", "RegisterHost", "HostSelector",
-            "InstanceNameInput", "ServiceNameInput", "JavaPortInput", "BedrockPortInput", "RegisterInstance"
-        })
-        {
-            fixture.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-            fixture.Window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-            Assert.True(fixture.Window.FindControl<Control>(name)!.IsFocused, name);
-        }
+        AssertTabCycle(fixture, "Fleet", "FleetNameInput", "CloseFleetRegistration", "RegisterFleet");
+        AssertTabCycle(fixture, "Host", "FleetSelector", "HostNameInput", "HostAddressInput", "CloseHostRegistration", "RegisterHost");
+        AssertTabCycle(fixture, "Instance", "HostSelector", "InstanceNameInput", "ServiceNameInput", "JavaPortInput",
+            "BedrockPortInput", "CloseInstanceRegistration", "RegisterInstance");
         Assert.Equal(0, fixture.Store.Writes);
         fixture.Model.JavaPort = "RAW registration input";
         fixture.AssertDisabled("Instance", "Java TCP");
         Assert.Equal(fixture.Hint("Instance").Text, AutomationProperties.GetHelpText(fixture.Input("JavaPort")));
         Assert.Equal(fixture.Hint("Instance").Text, AutomationProperties.GetHelpText(fixture.Button("Instance")));
+    }
+
+    /// <summary>Opening focuses the first field; Tab walks the dialog and wraps without reaching the disabled shell.</summary>
+    private static void AssertTabCycle(RegistrationFixture fixture, string form, params string[] order)
+    {
+        fixture.Open(form);
+        Assert.True(fixture.Window.FindControl<Control>(order[0])!.IsFocused, order[0]);
+        foreach (string name in order.Skip(1).Append(order[0]))
+        {
+            ShellDriver.Press(fixture.Window, Key.Tab);
+            Assert.True(fixture.Window.FindControl<Control>(name)!.IsFocused, name);
+        }
     }
 
     private static async Task ClickAsync(FleetViewModel model, Button button)
@@ -412,10 +446,44 @@ public sealed class RegistrationGuidanceTests
             Window.Show();
         }
 
-        public TextBox Input(string prefix) => Window.FindControl<TextBox>(prefix + "Input")!;
-        public ComboBox Selector(string parent) => Window.FindControl<ComboBox>(parent + "Selector")!;
-        public Button Button(string form) => Window.FindControl<Button>("Register" + form)!;
+        /// <summary>Returns a field after opening its dialog through the sidebar when registration is available.</summary>
+        public TextBox Input(string prefix)
+        {
+            OpenIfAvailable(prefix == "FleetName" ? "Fleet" : prefix.StartsWith("Host", StringComparison.Ordinal) ? "Host" : "Instance");
+            return Window.FindControl<TextBox>(prefix + "Input")!;
+        }
+
+        public ComboBox Selector(string parent)
+        {
+            OpenIfAvailable(parent == "Fleet" ? "Host" : "Instance");
+            return Window.FindControl<ComboBox>(parent + "Selector")!;
+        }
+
+        public Button Button(string form)
+        {
+            OpenIfAvailable(form);
+            return Window.FindControl<Button>("Register" + form)!;
+        }
+
         public TextBlock Hint(string form) => Window.FindControl<TextBlock>(form + "RegistrationHint")!;
+
+        public void Open(string form)
+        {
+            ShellDriver.OpenRegistration(Window, Enum.Parse<RegistrationKind>(form));
+        }
+
+        public void CloseRegistration()
+        {
+            ShellDriver.CloseRegistration(Window);
+        }
+
+        private void OpenIfAvailable(string form)
+        {
+            if (Model.CanRegister && Model.CanDismissRegistration)
+            {
+                Open(form);
+            }
+        }
 
         public void FillReadyFields()
         {
@@ -432,6 +500,7 @@ public sealed class RegistrationGuidanceTests
 
         public void AssertReady(string form)
         {
+            Open(form);
             Assert.True(Button(form).IsEnabled);
             Assert.True(Button(form).IsEffectivelyEnabled);
             Assert.Contains("Required fields are present", Hint(form).Text!, StringComparison.Ordinal);
@@ -453,6 +522,20 @@ public sealed class RegistrationGuidanceTests
             AssertDisabled("Host", reason);
             AssertDisabled("Instance", reason);
             Assert.False(Window.FindControl<Button>("RemoteOperations")!.IsEnabled);
+            // Sidebar entry points share the same gate and keep the reason readable outside the disabled buttons.
+            foreach (string form in new string[]
+            {
+                "Fleet", "Host", "Instance"
+            })
+            {
+                Button opener = Window.FindControl<Button>($"Open{form}Registration")!;
+                Assert.False(opener.IsEnabled);
+                Assert.Contains(reason, AutomationProperties.GetHelpText(opener), StringComparison.Ordinal);
+            }
+
+            TextBlock notice = Window.FindControl<TextBlock>("RegistrationGateNotice")!;
+            Assert.True(notice.IsVisible);
+            Assert.Contains(reason, notice.Text!, StringComparison.Ordinal);
         }
 
         private void AssertHint(string form)
