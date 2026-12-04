@@ -66,6 +66,24 @@ does not change registration parents, and remains available on the retained
 snapshot after a reload failure. A successful reload reapplies the current query.
 This is inventory filtering; the global command palette remains unimplemented.
 
+## Registration guidance
+
+The local metadata forms explain the next missing prerequisite (Q6/Q143/Q144).
+Fleet registration needs a name; host registration needs a selected fleet, name
+and address; instance registration needs a selected host, instance/service names
+and at least one endpoint. Java TCP and Bedrock UDP ports can each be omitted
+with blank/whitespace input; supplied ports must be invariant unsigned decimal
+integers from 1 through 65535, without signs or surrounding spaces. Persistent
+hints also provide automation help text, and parent labels target their selectors.
+
+Buttons react to edits and parent selections while retaining the global busy,
+closing, stale-read and uncertain-write gates (Q164). Required fields being
+present permits submission; storage still checks format and conflicts. Editing
+does not clear a storage error or replay a write. Search keeps the full parent
+choices and selected registration parents (Q120). This guidance neither enrolls
+hosts nor enables remote operations. Headless binding/keyboard/fault tests cover
+this subset; native screen-reader and Windows acceptance remain unverified.
+
 ## Errors, lifecycle and recovery
 
 Initialization/registration/read failures are shown as fixed category-based

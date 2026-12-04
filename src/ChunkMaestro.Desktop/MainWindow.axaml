@@ -49,30 +49,33 @@
       <TextBlock Text="2 · Register local metadata" FontSize="18" FontWeight="SemiBold" />
       <TextBlock Text="Non-secret labels and addresses only. Nothing is sent to these targets. Ports are metadata, not firewall rules or connectivity evidence." />
       <Label Name="FleetNameLabel" Content="_Fleet name" Target="{Binding #FleetNameInput}" />
-      <TextBox Name="FleetNameInput" Text="{Binding FleetName}" PlaceholderText="Fleet name" AutomationProperties.Name="Fleet name" />
-      <Button Content="Register _fleet" Click="FleetClick" />
-      <TextBlock Text="Parent fleet" />
-      <local:MetadataSelector Name="FleetSelector" ItemsSource="{Binding Fleets}" SelectedItem="{Binding SelectedFleet}" AutomationProperties.Name="Parent fleet" HorizontalAlignment="Stretch">
+      <TextBox Name="FleetNameInput" Text="{Binding FleetName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" PlaceholderText="Fleet name" AutomationProperties.Name="Fleet name" />
+      <TextBlock Name="FleetRegistrationHint" Text="{Binding FleetRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button Name="RegisterFleet" Content="Register _fleet" Click="FleetClick" IsEnabled="{Binding CanSubmitFleetRegistration}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" />
+      <Label Name="FleetSelectorLabel" Content="_Parent fleet" Target="{Binding #FleetSelector}" />
+      <local:MetadataSelector Name="FleetSelector" ItemsSource="{Binding Fleets}" SelectedItem="{Binding SelectedFleet, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" AutomationProperties.Name="Parent fleet" HorizontalAlignment="Stretch">
        <ComboBox.ItemTemplate><DataTemplate x:DataType="d:Fleet"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
       </local:MetadataSelector>
       <Label Name="HostNameLabel" Content="Host _name" Target="{Binding #HostNameInput}" />
-      <TextBox Name="HostNameInput" Text="{Binding HostName}" PlaceholderText="Host name" AutomationProperties.Name="Host name" />
+      <TextBox Name="HostNameInput" Text="{Binding HostName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host name" AutomationProperties.Name="Host name" />
       <Label Name="HostAddressLabel" Content="Host _address" Target="{Binding #HostAddressInput}" />
-      <TextBox Name="HostAddressInput" Text="{Binding HostAddress}" PlaceholderText="Host IP address or DNS name" AutomationProperties.Name="Host address" />
-      <Button Content="Register _host" Click="HostClick" />
-      <TextBlock Text="Parent host" />
-      <local:MetadataSelector Name="HostSelector" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost}" AutomationProperties.Name="Parent host" HorizontalAlignment="Stretch">
+      <TextBox Name="HostAddressInput" Text="{Binding HostAddress, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host IP address or DNS name" AutomationProperties.Name="Host address" />
+      <TextBlock Name="HostRegistrationHint" Text="{Binding HostRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button Name="RegisterHost" Content="Register _host" Click="HostClick" IsEnabled="{Binding CanSubmitHostRegistration}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" />
+      <Label Name="HostSelectorLabel" Content="Parent hos_t" Target="{Binding #HostSelector}" />
+      <local:MetadataSelector Name="HostSelector" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" AutomationProperties.Name="Parent host" HorizontalAlignment="Stretch">
        <ComboBox.ItemTemplate><DataTemplate x:DataType="d:Host"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
       </local:MetadataSelector>
       <Label Name="InstanceNameLabel" Content="Instance na_me" Target="{Binding #InstanceNameInput}" />
-      <TextBox Name="InstanceNameInput" Text="{Binding InstanceName}" PlaceholderText="Instance name" AutomationProperties.Name="Instance name" />
+      <TextBox Name="InstanceNameInput" Text="{Binding InstanceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Instance name" AutomationProperties.Name="Instance name" />
       <Label Name="ServiceNameLabel" Content="_Service metadata name" Target="{Binding #ServiceNameInput}" />
-      <TextBox Name="ServiceNameInput" Text="{Binding ServiceName}" PlaceholderText="systemd service name" AutomationProperties.Name="Service metadata name" />
+      <TextBox Name="ServiceNameInput" Text="{Binding ServiceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="systemd service name" AutomationProperties.Name="Service metadata name" />
       <Label Name="JavaPortLabel" Content="_Java TCP port (blank to omit)" Target="{Binding #JavaPortInput}" />
-      <TextBox Name="JavaPortInput" Text="{Binding JavaPort}" PlaceholderText="Java TCP port (blank to omit)" AutomationProperties.Name="Java TCP port" />
+      <TextBox Name="JavaPortInput" Text="{Binding JavaPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Java TCP port (blank to omit)" AutomationProperties.Name="Java TCP port" />
       <Label Name="BedrockPortLabel" Content="_Bedrock UDP port (blank to omit)" Target="{Binding #BedrockPortInput}" />
-      <TextBox Name="BedrockPortInput" Text="{Binding BedrockPort}" PlaceholderText="Bedrock UDP port (blank to omit)" AutomationProperties.Name="Bedrock UDP port" />
-      <Button Content="Register _instance" Click="InstanceClick" />
+      <TextBox Name="BedrockPortInput" Text="{Binding BedrockPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Bedrock UDP port (blank to omit)" AutomationProperties.Name="Bedrock UDP port" />
+      <TextBlock Name="InstanceRegistrationHint" Text="{Binding InstanceRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button Name="RegisterInstance" Content="Register _instance" Click="InstanceClick" IsEnabled="{Binding CanSubmitInstanceRegistration}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" />
      </StackPanel>
     </Border>
     <TextBlock Text="Appearance follows your system. Status is conveyed with text. Theme overrides, high contrast and colorblind variants, persisted UI preferences, staging, console and lifecycle controls are not implemented in this slice." />

@@ -22,6 +22,16 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     private InventorySearchIndex? searchIndex;
     private int totalItems;
     private int visibleItems;
+    private string fleetName = "";
+    private string hostName = "";
+    private string hostAddress = "";
+    private string instanceName = "";
+    private string serviceName = "minecraft.service";
+    private string javaPort = "25565";
+    private string bedrockPort = "";
+    private Fleet? selectedFleet;
+    private Host? selectedHost;
+    private const string RegistrationReadyHint = "Required fields are present. Storage checks format and conflicts when you register local metadata.";
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<Fleet> Fleets
     {
@@ -69,6 +79,31 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
 
     public bool CanOpen => confirmed && inventory is null && !busy && !closing;
     public bool CanRegister => inventory is not null && !busy && !closing && !HasReadFailure && !writeNeedsReload;
+    public bool CanSubmitFleetRegistration => CanRegister && !string.IsNullOrWhiteSpace(FleetName);
+    public bool CanSubmitHostRegistration => CanRegister && SelectedFleet is not null &&
+        !string.IsNullOrWhiteSpace(HostName) && !string.IsNullOrWhiteSpace(HostAddress);
+    public bool CanSubmitInstanceRegistration => CanRegister && SelectedHost is not null &&
+        !string.IsNullOrWhiteSpace(InstanceName) && !string.IsNullOrWhiteSpace(ServiceName) &&
+        (!string.IsNullOrWhiteSpace(JavaPort) || !string.IsNullOrWhiteSpace(BedrockPort)) &&
+        IsPortReady(JavaPort) && IsPortReady(BedrockPort);
+    private string? RegistrationUnavailableHint => closing ? "Local storage is closing. Registration is unavailable." :
+        busy ? "Wait for the current local storage action to finish." :
+        inventory is null ? "Open local storage before registering metadata." :
+        writeNeedsReload ? "Registration outcome is unknown. Reload successfully and check saved metadata before another registration." :
+        HasReadFailure ? "Cached metadata may be stale. Reload successfully before registering metadata." : null;
+    public string FleetRegistrationHint => RegistrationUnavailableHint ??
+        (string.IsNullOrWhiteSpace(FleetName) ? "Enter a fleet name." : RegistrationReadyHint);
+    public string HostRegistrationHint => RegistrationUnavailableHint ??
+        (SelectedFleet is null ? "Select a parent fleet. Register a fleet first if none are available." :
+        string.IsNullOrWhiteSpace(HostName) ? "Enter a host name." :
+        string.IsNullOrWhiteSpace(HostAddress) ? "Enter a host IP address or DNS name." : RegistrationReadyHint);
+    public string InstanceRegistrationHint => RegistrationUnavailableHint ??
+        (SelectedHost is null ? "Select a parent host. Register a host first if none are available." :
+        string.IsNullOrWhiteSpace(InstanceName) ? "Enter an instance name." :
+        string.IsNullOrWhiteSpace(ServiceName) ? "Enter a service metadata name." :
+        string.IsNullOrWhiteSpace(JavaPort) && string.IsNullOrWhiteSpace(BedrockPort) ? "Enter at least one endpoint: Java TCP or Bedrock UDP port. Leave the other blank to omit it." :
+        !IsPortReady(JavaPort) ? "Java TCP port must contain only decimal digits from 1 to 65535, or be blank to omit. Do not include signs or surrounding spaces." :
+        !IsPortReady(BedrockPort) ? "Bedrock UDP port must contain only decimal digits from 1 to 65535, or be blank to omit. Do not include signs or surrounding spaces." : RegistrationReadyHint);
     public bool CanReload => inventory is not null && !busy && !closing;
     public bool CanOperate
     {
@@ -103,40 +138,49 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
 
     public string FleetName
     {
-        get; set;
-    } = "";
+        get => fleetName;
+        set => SetRegistrationValue(ref fleetName, value);
+    }
     public string HostName
     {
-        get; set;
-    } = "";
+        get => hostName;
+        set => SetRegistrationValue(ref hostName, value);
+    }
     public string HostAddress
     {
-        get; set;
-    } = "";
+        get => hostAddress;
+        set => SetRegistrationValue(ref hostAddress, value);
+    }
     public string InstanceName
     {
-        get; set;
-    } = "";
+        get => instanceName;
+        set => SetRegistrationValue(ref instanceName, value);
+    }
     public string ServiceName
     {
-        get; set;
-    } = "minecraft.service";
+        get => serviceName;
+        set => SetRegistrationValue(ref serviceName, value);
+    }
     public string JavaPort
     {
-        get; set;
-    } = "25565";
+        get => javaPort;
+        set => SetRegistrationValue(ref javaPort, value);
+    }
     public string BedrockPort
     {
-        get; set;
-    } = "";
+        get => bedrockPort;
+        set => SetRegistrationValue(ref bedrockPort, value);
+    }
     public Fleet? SelectedFleet
     {
-        get; set;
+        get => selectedFleet;
+        set => SetRegistrationValue(ref selectedFleet, value);
     }
 
     public Host? SelectedHost
     {
-        get; set;
+        get => selectedHost;
+        set => SetRegistrationValue(ref selectedHost, value);
     }
 
 
@@ -204,13 +248,16 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             return;
         }
 
-        if (!int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out int number) || number is < 1 or > 65535)
+        if (!TryParsePort(port, out int number))
         {
             throw Invalid();
         }
 
         endpoints.Add(new Endpoint(edition, address, number));
     }
+    private static bool TryParsePort(string port, out int number) =>
+        int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out number) && number is >= 1 and <= 65535;
+    private static bool IsPortReady(string port) => string.IsNullOrWhiteSpace(port) || TryParsePort(port, out _);
     private async Task ReadAsync()
     {
         if (inventory is null)
@@ -320,6 +367,28 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         Changed(nameof(CanOpen));
         Changed(nameof(CanRegister));
         Changed(nameof(CanReload));
+        NotifyRegistrationGuidance();
+    }
+
+    private void SetRegistrationValue<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+        field = value;
+        Changed(name);
+        NotifyRegistrationGuidance();
+    }
+
+    private void NotifyRegistrationGuidance()
+    {
+        Changed(nameof(CanSubmitFleetRegistration));
+        Changed(nameof(CanSubmitHostRegistration));
+        Changed(nameof(CanSubmitInstanceRegistration));
+        Changed(nameof(FleetRegistrationHint));
+        Changed(nameof(HostRegistrationHint));
+        Changed(nameof(InstanceRegistrationHint));
     }
 
     private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
