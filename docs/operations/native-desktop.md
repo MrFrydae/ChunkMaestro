@@ -66,6 +66,29 @@ does not change registration parents, and remains available on the retained
 snapshot after a reload failure. A successful reload reapplies the current query.
 This is inventory filtering; the global command palette remains unimplemented.
 
+## Registered instance inspector
+
+The fleet overview includes a labeled, keyboard-selectable instance list
+(Q25/Q120/Q128/Q129/Q130/Q132/Q141/Q144/Q164, bounded metadata subset).
+Each choice shows instance, fleet, host, address and service context, including
+duplicate names. Tab to the list, Space to select the focused item, and use arrow
+keys to change selection. The read-only inspector shows service metadata, separately
+labeled Java TCP / Bedrock UDP endpoints, instance registration time and the local
+snapshot-read time explicitly marked **NOT a host contact**. Details wrap within
+the existing 720-pixel minimum width. Health, enrollment, last contact and
+operational metrics remain unknown/unavailable; selection performs no I/O and
+never changes registration parents or authorizes operations.
+
+The list uses the overview search's matching results. A search hiding the selected
+instance clears its details. Successful reload rebinds the stable instance ID to
+fresh snapshot fields if still visible, otherwise clears selection. Failed reload
+or uncertain registration retains the previous snapshot/selection and explains
+staleness/recovery inside the inspector. Pending storage work and closing also
+have explicit cached-state notices; closing prevents late snapshot publication.
+Headless control/keyboard/fault tests cover these transitions. This is not the full
+Q129 metrics/actions surface, persistent default-view preferences, native
+screen-reader acceptance or a Windows/macOS runtime acceptance result.
+
 ## Registration guidance
 
 The local metadata forms explain the next missing prerequisite (Q6/Q143/Q144).

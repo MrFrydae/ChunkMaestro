@@ -25,14 +25,20 @@ internal sealed class InventorySearchIndex
                 {
                     List<string> lines = [$"    Instance · {instance.Name} · {instance.ServiceName} · Not enrolled / unknown"];
                     List<string> fields = [hostPath, instance.Name, instance.ServiceName];
+                    List<string> endpointDetails = [];
                     foreach (Endpoint endpoint in instance.Endpoints)
                     {
                         string transport = endpoint.Transport.ToString().ToUpperInvariant();
-                        lines.Add($"      {endpoint.Edition} {transport} · {endpoint.Address}:{endpoint.Port} · Health: unknown (not probed)");
+                        string detail = $"{endpoint.Edition} {transport} · {endpoint.Address}:{endpoint.Port} · Health: unknown (not probed)";
+                        endpointDetails.Add(detail);
+                        lines.Add($"      {detail}");
                         fields.Add($"{endpoint.Edition} {transport} {endpoint.Address} {endpoint.Port.ToString(CultureInfo.InvariantCulture)}");
                     }
 
-                    hostEntry.Children.Add(new Entry(string.Join(' ', fields), lines));
+                    InstanceInspectorEntry inspector = new(instance.Id, host.Id, fleet.Id, instance.Name,
+                        fleet.Name, host.Name, host.Address, instance.ServiceName, instance.RegisteredAt,
+                        snapshot.RetrievedAt, endpointDetails.ToArray());
+                    hostEntry.Children.Add(new Entry(string.Join(' ', fields), lines, inspector));
                 }
             }
         }
@@ -42,22 +48,23 @@ internal sealed class InventorySearchIndex
     {
         string[] terms = query.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries);
         List<string> rows = [];
+        List<InstanceInspectorEntry> instances = [];
         int count = 0;
         foreach (Entry fleet in fleets)
         {
-            count += AppendMatches(fleet, terms, rows);
+            count += AppendMatches(fleet, terms, rows, instances);
         }
 
-        return new InventorySearchResult(rows, count);
+        return new InventorySearchResult(rows, count, instances);
     }
 
-    private static int AppendMatches(Entry entry, string[] terms, List<string> rows)
+    private static int AppendMatches(Entry entry, string[] terms, List<string> rows, List<InstanceInspectorEntry> instances)
     {
         List<string> children = [];
         int count = 0;
         foreach (Entry child in entry.Children)
         {
-            count += AppendMatches(child, terms, children);
+            count += AppendMatches(child, terms, children, instances);
         }
 
         if (count == 0 && !terms.All(term => entry.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase)))
@@ -65,12 +72,17 @@ internal sealed class InventorySearchIndex
             return 0;
         }
 
+        if (entry.Instance is not null)
+        {
+            instances.Add(entry.Instance);
+        }
+
         rows.AddRange(entry.Rows);
         rows.AddRange(children);
         return count + 1;
     }
 
-    private sealed record Entry(string SearchText, IReadOnlyList<string> Rows)
+    private sealed record Entry(string SearchText, IReadOnlyList<string> Rows, InstanceInspectorEntry? Instance = null)
     {
         public List<Entry> Children
         {
@@ -79,4 +91,4 @@ internal sealed class InventorySearchIndex
     }
 }
 
-internal sealed record InventorySearchResult(IReadOnlyList<string> Rows, int ItemCount);
+internal sealed record InventorySearchResult(IReadOnlyList<string> Rows, int ItemCount, IReadOnlyList<InstanceInspectorEntry> Instances);
