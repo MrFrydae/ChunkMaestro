@@ -89,10 +89,12 @@ public sealed class InstanceInspectorTests
             Assert.NotEqual(model.VisibleInstances[0].Id, model.VisibleInstances[1].Id);
             Assert.NotEqual(model.VisibleInstances[0].HostId, model.VisibleInstances[1].HostId);
             Assert.NotEqual(model.VisibleInstances[0].FleetId, model.VisibleInstances[1].FleetId);
-            Assert.Equal("Fleet · Remote", Text(window, "InspectedFleetName"));
-            Assert.Equal("Host · Node", Text(window, "InspectedHostName"));
-            Assert.Equal("Host address · beta.invalid", Text(window, "InspectedHostAddress"));
-            Assert.Equal("Service metadata · second.service", Text(window, "InspectedServiceName"));
+            Assert.Equal("Duplicate", Text(window, "InspectedInstanceName"));
+            Assert.Equal("Node · beta.invalid · Remote", Text(window, "InspectedContext"));
+            Assert.Equal("Remote", Text(window, "InspectedFleetName"));
+            Assert.Equal("Node", Text(window, "InspectedHostName"));
+            Assert.Equal("beta.invalid", Text(window, "InspectedHostAddress"));
+            Assert.Equal("second.service", Text(window, "InspectedServiceName"));
             Assert.Same(model.Fleets[0], model.SelectedFleet);
             Assert.Same(model.Hosts[0], model.SelectedHost);
             Assert.Equal("Registration fleet", model.FleetName);
@@ -146,7 +148,7 @@ public sealed class InstanceInspectorTests
             Selector(window).SelectedIndex = 1;
             Assert.Equal(sibling.Id, model.SelectedInstance!.Id);
             Assert.Equal(first.HostId, model.SelectedInstance.HostId);
-            Assert.Equal("Service metadata · sibling.service", Text(window, "InspectedServiceName"));
+            Assert.Equal("sibling.service", Text(window, "InspectedServiceName"));
             Assert.Contains("25568", Assert.Single(model.SelectedInstance.Endpoints), StringComparison.Ordinal);
         }
         finally
@@ -178,8 +180,9 @@ public sealed class InstanceInspectorTests
             Assert.Equal(2, match.Endpoints.Count);
             Assert.Contains("Java TCP · java.alpha.invalid:25565", match.Endpoints[0], StringComparison.Ordinal);
             Assert.Contains("Bedrock UDP · bedrock.alpha.invalid:19132", match.Endpoints[1], StringComparison.Ordinal);
-            Assert.Equal($"Instance registered at · {RegisteredAt:O}", Text(window, "InspectedRegistrationTime"));
-            Assert.Equal($"Local snapshot read at · {ReadAt:O} · NOT a host contact", Text(window, "InspectedSnapshotTime"));
+            // Invariant, explicit-offset timestamps; the snapshot read time is never presented as host contact.
+            Assert.Equal("2026-11-01 10:00:00 UTC+00:00", Text(window, "InspectedRegistrationTime"));
+            Assert.Equal("2026-11-03 10:00:00 UTC+00:00 · NOT a host contact", Text(window, "InspectedSnapshotTime"));
             Assert.Equal(1, store.Reads);
             Assert.Equal(0, store.Writes);
         }
@@ -205,7 +208,7 @@ public sealed class InstanceInspectorTests
                 HostAddress = "forged.invalid"
             };
             Assert.Same(original, model.SelectedInstance);
-            Assert.Equal("Instance · Duplicate", Text(window, "InspectedInstanceName"));
+            Assert.Equal("Duplicate", Text(window, "InspectedInstanceName"));
             model.SearchQuery = "beta.invalid";
             Assert.Null(model.SelectedInstance);
             Assert.Null(Selector(window).SelectedItem);
@@ -252,13 +255,13 @@ public sealed class InstanceInspectorTests
             Assert.NotSame(old, fresh);
             Assert.Same(fresh, Selector(window).SelectedItem);
             Assert.Equal("Duplicate", model.SearchQuery);
-            Assert.Equal("Instance · Duplicate fresh", Text(window, "InspectedInstanceName"));
-            Assert.Equal("Fleet · Fresh fleet", Text(window, "InspectedFleetName"));
-            Assert.Equal("Host · Fresh host", Text(window, "InspectedHostName"));
-            Assert.Equal("Host address · fresh.invalid", Text(window, "InspectedHostAddress"));
-            Assert.Equal("Service metadata · fresh.service", Text(window, "InspectedServiceName"));
-            Assert.Equal($"Instance registered at · {RegisteredAt.AddDays(1):O}", Text(window, "InspectedRegistrationTime"));
-            Assert.Equal($"Local snapshot read at · {ReadAt.AddDays(1):O} · NOT a host contact", Text(window, "InspectedSnapshotTime"));
+            Assert.Equal("Duplicate fresh", Text(window, "InspectedInstanceName"));
+            Assert.Equal("Fresh fleet", Text(window, "InspectedFleetName"));
+            Assert.Equal("Fresh host", Text(window, "InspectedHostName"));
+            Assert.Equal("fresh.invalid", Text(window, "InspectedHostAddress"));
+            Assert.Equal("fresh.service", Text(window, "InspectedServiceName"));
+            Assert.Equal("2026-11-02 10:00:00 UTC+00:00", Text(window, "InspectedRegistrationTime"));
+            Assert.Equal("2026-11-04 10:00:00 UTC+00:00 · NOT a host contact", Text(window, "InspectedSnapshotTime"));
             Assert.Contains("Java TCP · fresh.invalid:25570", Assert.Single(fresh.Endpoints), StringComparison.Ordinal);
             model.SelectedInstance = old;
             Assert.Same(fresh, model.SelectedInstance);
@@ -314,7 +317,7 @@ public sealed class InstanceInspectorTests
             await model.ReloadAsync();
             Assert.Same(cached, model.SelectedInstance);
             Assert.Same(cached, Selector(window).SelectedItem);
-            Assert.Equal("Instance · Duplicate", Text(window, "InspectedInstanceName"));
+            Assert.Equal("Duplicate", Text(window, "InspectedInstanceName"));
             Assert.Contains("stale", Text(window, "InspectorNotice"), StringComparison.Ordinal);
             Assert.Contains("Remote state is unknown", Text(window, "InspectorNotice"), StringComparison.Ordinal);
             Assert.DoesNotContain("private", Text(window, "InspectorNotice"), StringComparison.Ordinal);
@@ -440,16 +443,19 @@ public sealed class InstanceInspectorTests
             window.UpdateLayout();
             Assert.Equal(720, window.Width);
             TextBlock name = window.FindControl<TextBlock>("InspectedInstanceName")!;
-            Assert.Equal("Instance · " + longName, name.Text);
+            Assert.Equal(longName, name.Text);
             Assert.Equal(TextWrapping.Wrap, name.TextWrapping);
             Assert.True(name.Bounds.Height > name.FontSize * 2);
             Assert.True(name.Bounds.Width <= window.Width - 48);
             Assert.Equal(TextWrapping.Wrap, window.FindControl<TextBlock>("InspectedServiceName")!.TextWrapping);
             Assert.Equal(TextWrapping.Wrap, window.FindControl<TextBlock>("InspectedSnapshotTime")!.TextWrapping);
             TextBlock option = Selector(window).GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Text == model.SelectedInstance!.DisplayName);
+                .Single(text => text.Classes.Contains("rowName"));
+            Assert.Equal(longName, option.Text);
             Assert.Equal(TextWrapping.Wrap, option.TextWrapping);
             Assert.True(option.Bounds.Width <= window.Width - 48);
+            ListBoxItem row = Selector(window).GetVisualDescendants().OfType<ListBoxItem>().Single();
+            Assert.Equal(model.SelectedInstance!.DisplayName, ControlAutomationPeer.CreatePeerForElement(row)!.GetName());
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(window.FindControl<TextBlock>("InspectorNotice")!));
         }
         finally
@@ -474,6 +480,8 @@ public sealed class InstanceInspectorTests
             Width = 720
         };
         window.Show();
+        // The instance table is the inspector's dense view; "All items" is covered by the shell tests.
+        ShellDriver.UseInstanceView(window);
         return window;
     }
 

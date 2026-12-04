@@ -126,14 +126,21 @@ public sealed class InventorySearchTests
             TextBox search = window.FindControl<TextBox>("InventorySearchInput")!;
             Button clear = window.FindControl<Button>("ClearInventorySearch")!;
             Assert.False(clear.IsEnabled);
-            window.FindControl<TextBox>("HostNameInput")!.Focus();
+            // Find works from another section: it navigates to the inventory and focuses the search field.
+            RadioButton storageNavigation = window.FindControl<RadioButton>("NavStorage")!;
+            storageNavigation.IsChecked = true;
+            Assert.True(model.IsStorageSection);
+            Assert.True(storageNavigation.Focus());
             window.KeyPress(Key.F, modifiers, PhysicalKey.F, "f");
             window.KeyRelease(Key.F, modifiers, PhysicalKey.F, "f");
+            Assert.True(model.IsInventorySection);
             Assert.True(search.IsFocused);
             window.KeyTextInput("Survival");
             Assert.Equal("Survival", model.SearchQuery);
             Assert.True(clear.IsEnabled);
-            Assert.Equal(model.VisibleRows, window.FindControl<ItemsControl>("InventoryRows")!.ItemsSource);
+            ListBox hierarchy = window.FindControl<ListBox>("InventoryHierarchy")!;
+            Assert.Equal(model.VisibleTree, hierarchy.ItemsSource);
+            Assert.Equal(["Home", "Node", "Survival"], model.VisibleTree.Select(row => row.Title));
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.Equal("", search.Text);

@@ -160,15 +160,19 @@ public sealed class ShellTests
         };
         window.Show();
         await model.OpenAsync();
+        // A parent that is not in the current snapshot is refused rather than submitted.
         model.SelectedHost = new Host(new HostId(Guid.NewGuid()), new FleetId(Guid.NewGuid()), "Host", "example.invalid", DateTimeOffset.UtcNow, Observation.Unknown);
+        Assert.Null(model.SelectedHost);
         model.JavaPort = "65536";
         await model.RegisterInstanceAsync();
         Assert.Empty(store.Instances);
         Assert.Contains("Check names", model.Error, StringComparison.Ordinal);
+        ShellDriver.OpenRegistration(window, RegistrationKind.Instance);
         TextBox port = window.FindControl<TextBox>("JavaPortInput")!;
         Assert.Equal("Java TCP port", AutomationProperties.GetName(port));
-        port.Focus();
+        Assert.True(port.Focus());
         Assert.True(port.IsFocused);
+        Assert.Equal(model.Error, window.FindControl<TextBlock>("InstanceRegistrationError")!.Text);
         window.Close();
     }
 
@@ -185,10 +189,18 @@ public sealed class ShellTests
             Assert.Equal(Color.Parse("#FAFAF9"), ((ISolidColorBrush) window.Background!).Color);
             Assert.True(window.TryFindResource("ShellAccent", ThemeVariant.Light, out object? light));
             Assert.Equal(Color.Parse("#2563EB"), ((ISolidColorBrush) light!).Color);
+            Assert.True(window.TryFindResource("AccentText", ThemeVariant.Light, out object? lightAccentText));
+            Assert.Equal(Color.Parse("#1D4ED8"), ((ISolidColorBrush) lightAccentText!).Color);
+            Assert.True(window.TryFindResource("SurfaceSelected", ThemeVariant.Light, out object? lightSelected));
+            Assert.Equal(Color.Parse("#EBF1FF"), ((ISolidColorBrush) lightSelected!).Color);
             window.RequestedThemeVariant = ThemeVariant.Dark;
             Assert.Equal(Color.Parse("#242427"), ((ISolidColorBrush) window.Background!).Color);
             Assert.True(window.TryFindResource("ShellAccent", ThemeVariant.Dark, out object? dark));
             Assert.Equal(Color.Parse("#60A5FA"), ((ISolidColorBrush) dark!).Color);
+            Assert.True(window.TryFindResource("SurfacePanel", ThemeVariant.Dark, out object? darkPanel));
+            Assert.Equal(Color.Parse("#2B2D31"), ((ISolidColorBrush) darkPanel!).Color);
+            Assert.True(window.TryFindResource("BorderControl", ThemeVariant.Dark, out object? darkControl));
+            Assert.Equal(Color.Parse("#767B86"), ((ISolidColorBrush) darkControl!).Color);
             window.Close();
         }
     }

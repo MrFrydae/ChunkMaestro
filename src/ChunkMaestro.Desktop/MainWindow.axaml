@@ -1,116 +1,638 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- xmlns:p="using:ChunkMaestro.Presentation" xmlns:d="using:ChunkMaestro.Domain" xmlns:local="using:ChunkMaestro.Desktop"
+ xmlns:p="using:ChunkMaestro.Presentation" xmlns:local="using:ChunkMaestro.Desktop"
  x:Class="ChunkMaestro.Desktop.MainWindow" x:DataType="p:FleetViewModel"
- Title="ChunkMaestro — Fleet" Width="1120" Height="820" MinWidth="720" MinHeight="520"
- Background="{DynamicResource ShellSurface}">
- <Grid RowDefinitions="Auto,*" Margin="24">
-  <StackPanel Spacing="8" Margin="0,0,0,20">
-   <TextBlock Text="ChunkMaestro / Fleet" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellAccent}" />
-   <TextBlock Text="Local inventory · Development preview" />
-   <TextBlock Text="Metadata registration does not enroll an agent, adopt a service, establish ownership or authorize operations." />
-   <TextBlock Name="CloseFailure" IsVisible="False" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
-    Text="Local session cleanup failed. Preserve the database, sidecars and backups. Close this window again to exit the application; no local action or cleanup will be retried." />
-  </StackPanel>
-  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-   <StackPanel Spacing="16">
-    <Border BorderThickness="1" BorderBrush="{DynamicResource ShellAccent}" CornerRadius="8" Padding="16">
-     <StackPanel Spacing="8">
-      <TextBlock Text="1 · Local storage" FontSize="18" FontWeight="SemiBold" />
-      <TextBlock Text="{Binding StoragePath}" />
-      <CheckBox Name="StorageConsent" IsChecked="{Binding LocalStorageConfirmed}" Content="I confirm this directory is local and not synchronized or shared." AutomationProperties.Name="Confirm local nonsynchronized storage" />
-      <TextBlock Text="Never share the live SQLite database between desktops. No cloud account is needed. Closing this window releases the local store; no background controller runs." />
-      <StackPanel Orientation="Horizontal" Spacing="12">
-       <Button Name="OpenStorage" Content="_Open local store" Click="OpenClick" IsEnabled="{Binding CanOpen}" />
-       <Button Name="Reload" Content="_Reload metadata" Click="ReloadClick" IsEnabled="{Binding CanReload}" />
-      </StackPanel>
-      <TextBlock Name="State" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
-      <TextBlock Name="Error" Text="{Binding Error}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
-     </StackPanel>
-    </Border>
-    <StackPanel Spacing="8">
-     <TextBlock Text="Fleet overview" FontSize="20" FontWeight="SemiBold" />
-     <Label Content="_Search inventory" Target="{Binding #InventorySearchInput}" />
-     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBox Name="InventorySearchInput" Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="Name, address, service or port" AutomationProperties.Name="Search inventory" />
-      <Button Name="ClearInventorySearch" Grid.Column="1" Content="Clear search" Click="ClearSearchClick" IsEnabled="{Binding HasSearchQuery}" />
+ Title="ChunkMaestro" Width="1280" Height="800" MinWidth="720" MinHeight="520"
+ Background="{DynamicResource ShellSurface}" Foreground="{DynamicResource TextPrimary}">
+ <Panel Name="WindowRoot">
+  <!-- Shell. Disabled while a modal registration surface is open so focus and access keys stay inside it. -->
+  <Grid Name="ShellRoot" ColumnDefinitions="Auto,*" IsEnabled="{Binding !IsRegistrationOpen}">
+
+   <!-- ============ Sidebar ============ -->
+   <Border Name="Sidebar" Width="216" Background="{DynamicResource SurfaceNav}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0"
+    AutomationProperties.LandmarkType="Navigation" AutomationProperties.Name="ChunkMaestro navigation">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+     <Grid ColumnDefinitions="Auto,*" Margin="14,16,14,12">
+      <Border Width="30" Height="30" CornerRadius="7" Background="{DynamicResource SurfaceSelected}">
+       <local:ShellIcon Data="{StaticResource IconLogo}" Foreground="{DynamicResource AccentText}" Width="18" Height="18" HorizontalAlignment="Center" />
+      </Border>
+      <TextBlock Grid.Column="1" Classes="navLabel" Text="ChunkMaestro" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
      </Grid>
-     <TextBlock Text="Ctrl+F or ⌘F to search · Escape in the search field to clear · Matching targets keep their fleet and host context." />
-     <TextBlock Name="SearchSummary" Text="{Binding SearchSummary}" AutomationProperties.LiveSetting="Polite" />
-     <TextBlock Name="EmptyState" IsVisible="{Binding IsEmpty}" Text="No registered targets to display. Open local storage, then register metadata below. No hosts are discovered automatically." />
-     <TextBlock Name="NoSearchResults" IsVisible="{Binding HasNoSearchResults}" Text="No registered targets match this search. Clear search to view the full inventory." />
-     <Border BorderThickness="1" BorderBrush="{DynamicResource ShellAccent}" CornerRadius="8" Padding="16">
-      <StackPanel Spacing="8">
-       <TextBlock Text="Registered instance inspector" FontSize="18" FontWeight="SemiBold" />
-       <Label Name="InstanceInspectorLabel" Content="Inspect registered i_nstance" Target="{Binding #InstanceInspectorSelector}" />
-       <ListBox Name="InstanceInspectorSelector" ItemsSource="{Binding VisibleInstances}" SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"
-        MaxHeight="160" HorizontalAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-        AutomationProperties.Name="Inspect registered instance" AutomationProperties.HelpText="Select with arrow keys to inspect read-only cached metadata. Registration parents are unchanged.">
-        <ListBox.ItemTemplate>
-         <DataTemplate x:DataType="p:InstanceInspectorEntry">
-          <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
-         </DataTemplate>
-        </ListBox.ItemTemplate>
-       </ListBox>
-       <TextBlock Name="InspectorPrompt" Text="{Binding InspectorPrompt}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-       <TextBlock Name="InspectorNotice" Text="{Binding InspectorNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-       <StackPanel Name="InstanceInspectorDetails" IsVisible="{Binding HasInspectedInstance}" Spacing="6">
-        <TextBlock Name="InspectedInstanceName" Text="{Binding SelectedInstance.InstanceName, StringFormat='Instance · {0}'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedFleetName" Text="{Binding SelectedInstance.FleetName, StringFormat='Fleet · {0}'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedHostName" Text="{Binding SelectedInstance.HostName, StringFormat='Host · {0}'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedHostAddress" Text="{Binding SelectedInstance.HostAddress, StringFormat='Host address · {0}'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedServiceName" Text="{Binding SelectedInstance.ServiceName, StringFormat='Service metadata · {0}'}" TextWrapping="Wrap" />
-        <TextBlock Text="Registered endpoints · Metadata only; no connectivity checks" TextWrapping="Wrap" />
-        <ItemsControl Name="InspectedEndpoints" ItemsSource="{Binding SelectedInstance.Endpoints}">
-         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Name="InspectedRegistrationTime" Text="{Binding SelectedInstance.RegisteredAt, StringFormat='Instance registered at · {0:O}'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedSnapshotTime" Text="{Binding SelectedInstance.SnapshotReadAt, StringFormat='Local snapshot read at · {0:O} · NOT a host contact'}" TextWrapping="Wrap" />
-        <TextBlock Name="InspectedUnknownStatus" Text="Enrollment: not enrolled / unknown · Health: unknown (not probed) · Last host contact: unavailable · Players, TPS/MSPT, memory and alerts: unavailable." TextWrapping="Wrap" />
+
+     <Button Name="StorageStatusCard" Grid.Row="1" Classes="statusCard" Margin="10,0,10,8" Click="ShowStorageClick"
+      ToolTip.Tip="{Binding StorageStateTitle}" AutomationProperties.Name="Local store status"
+      AutomationProperties.HelpText="{Binding StorageStateDetail}">
+      <Grid ColumnDefinitions="Auto,*">
+       <local:ShellIcon Data="{StaticResource IconDatabase}" VerticalAlignment="Top" Margin="0,1,0,0" />
+       <StackPanel Grid.Column="1" Classes="navLabel" Margin="10,0,0,0" Spacing="1">
+        <TextBlock Name="StorageStateTitle" Text="{Binding StorageStateTitle}" FontWeight="SemiBold" FontSize="13" />
+        <TextBlock Classes="muted" Text="{Binding StorageStateDetail}" />
        </StackPanel>
+      </Grid>
+     </Button>
+
+     <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="10,4,10,10" Spacing="2">
+       <TextBlock Classes="eyebrow navLabel" Text="WORKSPACE" Margin="8,8,0,4" />
+       <RadioButton Name="NavInventory" Classes="nav" GroupName="ShellNav" IsChecked="{Binding IsInventorySection, Mode=TwoWay}"
+        AutomationProperties.Name="Inventory" ToolTip.Tip="Inventory">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+         <local:ShellIcon Data="{StaticResource IconInventory}" />
+         <TextBlock Classes="navLabel" Text="Inventory" />
+        </StackPanel>
+       </RadioButton>
+       <RadioButton Name="NavStorage" Classes="nav" GroupName="ShellNav" IsChecked="{Binding IsStorageSection, Mode=TwoWay}"
+        AutomationProperties.Name="Local storage" ToolTip.Tip="Local storage">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+         <local:ShellIcon Data="{StaticResource IconDatabase}" />
+         <TextBlock Classes="navLabel" Text="Local storage" />
+        </StackPanel>
+       </RadioButton>
+
+       <TextBlock Classes="eyebrow navLabel" Text="REGISTER METADATA" Margin="8,16,0,4" />
+       <Button Name="OpenFleetRegistration" Classes="navAction" Click="OpenFleetRegistrationClick" IsEnabled="{Binding CanRegister}"
+        AutomationProperties.Name="Register fleet" AutomationProperties.HelpText="{Binding RegistrationGateText}" ToolTip.Tip="Register fleet">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+         <local:ShellIcon Data="{StaticResource IconFleet}" />
+         <TextBlock Classes="navLabel" Text="Register fleet" />
+        </StackPanel>
+       </Button>
+       <Button Name="OpenHostRegistration" Classes="navAction" Click="OpenHostRegistrationClick" IsEnabled="{Binding CanRegister}"
+        AutomationProperties.Name="Register host" AutomationProperties.HelpText="{Binding RegistrationGateText}" ToolTip.Tip="Register host">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+         <local:ShellIcon Data="{StaticResource IconHost}" />
+         <TextBlock Classes="navLabel" Text="Register host" />
+        </StackPanel>
+       </Button>
+       <Button Name="OpenInstanceRegistration" Classes="navAction" Click="OpenInstanceRegistrationClick" IsEnabled="{Binding CanRegister}"
+        AutomationProperties.Name="Register instance" AutomationProperties.HelpText="{Binding RegistrationGateText}" ToolTip.Tip="Register instance">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+         <local:ShellIcon Data="{StaticResource IconInstance}" />
+         <TextBlock Classes="navLabel" Text="Register instance" />
+        </StackPanel>
+       </Button>
+       <!-- Readable reason outside the disabled buttons; never hover-only. -->
+       <Panel Classes="navLabel">
+        <TextBlock Name="RegistrationGateNotice" Classes="muted" Margin="8,6,4,0" Text="{Binding RegistrationGateText}" IsVisible="{Binding HasRegistrationGate}" />
+       </Panel>
       </StackPanel>
+     </ScrollViewer>
+
+     <Border Grid.Row="3" Margin="10" Padding="10" CornerRadius="8" Background="{DynamicResource SurfacePanel}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+      ToolTip.Tip="Local metadata only. No host contact, enrollment or remote operations in this build.">
+      <Grid ColumnDefinitions="Auto,*">
+       <local:ShellIcon Data="{StaticResource IconLock}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top" Margin="0,1,0,0" />
+       <TextBlock Grid.Column="1" Classes="muted navLabel" Margin="8,0,0,0" Text="Local metadata only. No host contact, enrollment or remote operations in this build." />
+      </Grid>
      </Border>
-     <ItemsControl Name="InventoryRows" ItemsSource="{Binding VisibleRows}">
-      <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Margin="0,4" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
-     </ItemsControl>
-     <TextBlock Text="Status / last contact: unknown · Uptime, players, TPS/MSPT, CPU, RAM, heap, disk, latency and alerts: unavailable. No agent transport or probes are implemented." />
-     <Button Name="RemoteOperations" Content="Remote operations unavailable — agent enrollment and authorization required" IsEnabled="{Binding CanOperate}" />
-    </StackPanel>
-    <Border CornerRadius="8" Padding="16" BorderThickness="1" BorderBrush="Gray">
-     <StackPanel Spacing="10" IsEnabled="{Binding CanRegister}">
-      <TextBlock Text="2 · Register local metadata" FontSize="18" FontWeight="SemiBold" />
-      <TextBlock Text="Non-secret labels and addresses only. Nothing is sent to these targets. Ports are metadata, not firewall rules or connectivity evidence." />
-      <Label Name="FleetNameLabel" Content="_Fleet name" Target="{Binding #FleetNameInput}" />
-      <TextBox Name="FleetNameInput" Text="{Binding FleetName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" PlaceholderText="Fleet name" AutomationProperties.Name="Fleet name" />
-      <TextBlock Name="FleetRegistrationHint" Text="{Binding FleetRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-      <Button Name="RegisterFleet" Content="Register _fleet" Click="FleetClick" IsEnabled="{Binding CanSubmitFleetRegistration}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" />
-      <Label Name="FleetSelectorLabel" Content="_Parent fleet" Target="{Binding #FleetSelector}" />
-      <local:MetadataSelector Name="FleetSelector" ItemsSource="{Binding Fleets}" SelectedItem="{Binding SelectedFleet, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" AutomationProperties.Name="Parent fleet" HorizontalAlignment="Stretch">
-       <ComboBox.ItemTemplate><DataTemplate x:DataType="d:Fleet"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-      </local:MetadataSelector>
-      <Label Name="HostNameLabel" Content="Host _name" Target="{Binding #HostNameInput}" />
-      <TextBox Name="HostNameInput" Text="{Binding HostName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host name" AutomationProperties.Name="Host name" />
-      <Label Name="HostAddressLabel" Content="Host _address" Target="{Binding #HostAddressInput}" />
-      <TextBox Name="HostAddressInput" Text="{Binding HostAddress, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host IP address or DNS name" AutomationProperties.Name="Host address" />
-      <TextBlock Name="HostRegistrationHint" Text="{Binding HostRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-      <Button Name="RegisterHost" Content="Register _host" Click="HostClick" IsEnabled="{Binding CanSubmitHostRegistration}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" />
-      <Label Name="HostSelectorLabel" Content="Parent hos_t" Target="{Binding #HostSelector}" />
-      <local:MetadataSelector Name="HostSelector" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" AutomationProperties.Name="Parent host" HorizontalAlignment="Stretch">
-       <ComboBox.ItemTemplate><DataTemplate x:DataType="d:Host"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-      </local:MetadataSelector>
-      <Label Name="InstanceNameLabel" Content="Instance na_me" Target="{Binding #InstanceNameInput}" />
-      <TextBox Name="InstanceNameInput" Text="{Binding InstanceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Instance name" AutomationProperties.Name="Instance name" />
-      <Label Name="ServiceNameLabel" Content="_Service metadata name" Target="{Binding #ServiceNameInput}" />
-      <TextBox Name="ServiceNameInput" Text="{Binding ServiceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="systemd service name" AutomationProperties.Name="Service metadata name" />
-      <Label Name="JavaPortLabel" Content="_Java TCP port (blank to omit)" Target="{Binding #JavaPortInput}" />
-      <TextBox Name="JavaPortInput" Text="{Binding JavaPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Java TCP port (blank to omit)" AutomationProperties.Name="Java TCP port" />
-      <Label Name="BedrockPortLabel" Content="_Bedrock UDP port (blank to omit)" Target="{Binding #BedrockPortInput}" />
-      <TextBox Name="BedrockPortInput" Text="{Binding BedrockPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Bedrock UDP port (blank to omit)" AutomationProperties.Name="Bedrock UDP port" />
-      <TextBlock Name="InstanceRegistrationHint" Text="{Binding InstanceRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-      <Button Name="RegisterInstance" Content="Register _instance" Click="InstanceClick" IsEnabled="{Binding CanSubmitInstanceRegistration}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" />
-     </StackPanel>
+    </Grid>
+   </Border>
+
+   <!-- ============ Workspace ============ -->
+   <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+    <Border Grid.Row="0" Padding="24,10" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1">
+     <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+       <TextBlock Classes="muted" FontSize="13" Text="Local inventory" />
+       <TextBlock Classes="muted" FontSize="13" Text="›" />
+       <TextBlock Name="SectionTitle" FontSize="13" FontWeight="SemiBold" Text="{Binding SectionTitle}" AutomationProperties.HeadingLevel="1" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+       <local:ShellIcon Data="{StaticResource IconLock}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" />
+       <TextBlock Classes="muted" Text="Local metadata only" />
+      </StackPanel>
+     </Grid>
     </Border>
-    <TextBlock Text="Appearance follows your system. Status is conveyed with text. Theme overrides, high contrast and colorblind variants, persisted UI preferences, staging, console and lifecycle controls are not implemented in this slice." />
-   </StackPanel>
-  </ScrollViewer>
- </Grid>
+
+    <!-- Global assertive slots: survive navigation and scrolling. -->
+    <StackPanel Grid.Row="1" Name="GlobalAlerts" Margin="24,12,24,0" Spacing="8">
+     <Border Name="CloseFailureBanner" Classes="banner error" IsVisible="False">
+      <Grid ColumnDefinitions="Auto,*">
+       <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconWarning}" />
+       <TextBlock Grid.Column="1" Name="CloseFailure" IsVisible="False" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive"
+        Text="Local session cleanup failed. Preserve the database, sidecars and backups. Close this window again to exit the application; no local action or cleanup will be retried." />
+      </Grid>
+     </Border>
+     <Border Name="ErrorBanner" Classes="banner error" IsVisible="{Binding HasError}">
+      <Grid ColumnDefinitions="Auto,*">
+       <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconWarning}" />
+       <TextBlock Grid.Column="1" Name="Error" Text="{Binding Error}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+      </Grid>
+     </Border>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="2" Name="WorkspaceScroll" HorizontalScrollBarVisibility="Disabled">
+     <Panel Name="WorkspacePages" Margin="24,16,24,24">
+
+      <!-- ============ Local storage page ============ -->
+      <StackPanel Name="StoragePage" Spacing="16" IsVisible="{Binding IsStorageSection}" MaxWidth="1100" HorizontalAlignment="Stretch"
+       AutomationProperties.LandmarkType="Main" AutomationProperties.Name="Local storage">
+       <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="Local workspace" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="secondary" Text="Open the local inventory store on this desktop. No account or online service is required." />
+       </StackPanel>
+       <Grid Name="StorageColumns" ColumnDefinitions="1.25*,16,*" RowDefinitions="Auto,Auto,Auto">
+        <Border Name="StorageCard" Classes="card" Padding="20">
+         <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="Auto,*">
+           <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource SurfaceSelected}">
+            <local:ShellIcon Data="{StaticResource IconDatabase}" Foreground="{DynamicResource AccentText}" Width="20" Height="20" HorizontalAlignment="Center" />
+           </Border>
+           <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Classes="h2" Text="Local SQLite store" />
+            <TextBlock Classes="muted" Text="Single-desktop metadata store for this OS user." />
+           </StackPanel>
+          </Grid>
+          <StackPanel Spacing="6">
+           <TextBlock FontWeight="SemiBold" FontSize="13" Text="Application data directory" />
+           <Border Classes="raised" Padding="10,8">
+            <SelectableTextBlock Name="StoragePathText" Classes="mono" Text="{Binding StoragePath}" TextWrapping="Wrap"
+             AutomationProperties.Name="Application data directory" />
+           </Border>
+           <TextBlock Classes="muted" Text="This is the directory that will be opened. Check it in your OS before confirming." />
+          </StackPanel>
+          <CheckBox Name="StorageConsent" IsChecked="{Binding LocalStorageConfirmed}" IsEnabled="{Binding CanChangeConsent}"
+           AutomationProperties.Name="Confirm local nonsynchronized storage">
+           <StackPanel Spacing="2">
+            <TextBlock Text="I confirm this directory is local and not synchronized or shared." />
+            <TextBlock Classes="muted" Text="Required each session and not saved. This is your attestation, not filesystem verification." />
+           </StackPanel>
+          </CheckBox>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+           <Button Name="OpenStorage" Classes="primary" Content="_Open local store" Click="OpenClick" IsEnabled="{Binding CanOpen}"
+            AutomationProperties.HelpText="{Binding OpenStorageHint}" />
+           <Button Name="StorageReload" Classes="secondary" Content="Reload metadata" Click="ReloadClick" IsEnabled="{Binding CanReload}" />
+           <Button Name="GoToInventory" Classes="secondary" Content="View inventory" Click="ShowInventoryClick" IsVisible="{Binding IsStorageOpen}" />
+          </WrapPanel>
+          <TextBlock Name="OpenStorageHint" Classes="muted" Text="{Binding OpenStorageHint}" AutomationProperties.LiveSetting="Polite" />
+          <Border Classes="banner">
+           <Grid ColumnDefinitions="Auto,*">
+            <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconInfo}" />
+            <StackPanel Grid.Column="1" Spacing="2">
+             <TextBlock Classes="bannerTitle" Text="Existing store protected" />
+             <TextBlock Text="Opening respects ownership, single-controller locking, schema validation and recovery backups. There is no delete or reset shortcut. Never share the live database between desktops or synchronize it." />
+            </StackPanel>
+           </Grid>
+          </Border>
+         </StackPanel>
+        </Border>
+        <Border Name="StorageGuideCard" Grid.Column="2" Classes="card" Padding="20" VerticalAlignment="Top">
+         <StackPanel Spacing="14">
+          <TextBlock Classes="h2" Text="Before you begin" />
+          <Grid ColumnDefinitions="Auto,*">
+           <local:ShellIcon Data="{StaticResource IconDatabase}" VerticalAlignment="Top" Margin="0,2,0,0" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock FontWeight="SemiBold" Text="1. Open the local store" />
+            <TextBlock Classes="muted" Text="Confirm the directory on this desktop for this session." />
+           </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*">
+           <local:ShellIcon Data="{StaticResource IconPlus}" VerticalAlignment="Top" Margin="0,2,0,0" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock FontWeight="SemiBold" Text="2. Register metadata" />
+            <TextBlock Classes="muted" Text="Create a fleet, then a host, then an instance with at least one Java TCP or Bedrock UDP endpoint." />
+           </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*">
+           <local:ShellIcon Data="{StaticResource IconSearch}" VerticalAlignment="Top" Margin="0,2,0,0" />
+           <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock FontWeight="SemiBold" Text="3. Search and inspect" />
+            <TextBlock Classes="muted" Text="Review cached metadata without contacting hosts." />
+           </StackPanel>
+          </Grid>
+          <Border Classes="divider" />
+          <TextBlock Classes="muted" Text="Registration never enrolls an agent, adopts a service, contacts a host or authorizes remote operations. Trust setup and enrollment are not part of this build." />
+         </StackPanel>
+        </Border>
+       </Grid>
+      </StackPanel>
+
+      <!-- ============ Inventory page ============ -->
+      <StackPanel Name="InventoryPage" Spacing="16" IsVisible="{Binding IsInventorySection}"
+       AutomationProperties.LandmarkType="Main" AutomationProperties.Name="Fleet inventory">
+       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+        <StackPanel Spacing="4">
+         <TextBlock Classes="title" Text="Fleet inventory" AutomationProperties.HeadingLevel="2" />
+         <TextBlock Classes="secondary" Text="Locally registered fleets, hosts and Minecraft instances." />
+        </StackPanel>
+        <WrapPanel Name="InventoryActions" Grid.Column="1" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Top" HorizontalAlignment="Right">
+         <Button Name="Reload" Classes="secondary" Content="_Reload metadata" Click="ReloadClick" IsEnabled="{Binding CanReload}" />
+         <Button Name="OpenInstanceRegistrationPrimary" Classes="primary" Content="Register instance…" Click="OpenInstanceRegistrationClick" IsEnabled="{Binding CanRegister}"
+          AutomationProperties.HelpText="{Binding RegistrationGateText}" />
+        </WrapPanel>
+       </Grid>
+
+       <Border Name="InventoryBanner" Classes="banner" Classes.caution="{Binding IsInventoryBannerCaution}" Classes.error="{Binding IsInventoryBannerError}">
+        <Grid ColumnDefinitions="Auto,*">
+         <Panel>
+          <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconInfo}" IsVisible="{Binding IsInventoryBannerInfo}" />
+          <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconWarning}" IsVisible="{Binding !IsInventoryBannerInfo}" />
+         </Panel>
+         <StackPanel Grid.Column="1" Spacing="2">
+          <TextBlock Name="InventoryBannerTitle" Classes="bannerTitle" Text="{Binding InventoryBannerTitle}" />
+          <TextBlock Name="InventoryBannerText" Text="{Binding InventoryBannerText}" />
+         </StackPanel>
+        </Grid>
+       </Border>
+
+       <!-- Metadata counts. These are registrations, not operational gauges. -->
+       <Grid Name="SummaryCards" ColumnDefinitions="*,12,*,12,*,12,*">
+        <Border Classes="card" Padding="14,12">
+         <StackPanel Spacing="2">
+          <TextBlock Classes="muted" Text="Registered fleets" />
+          <TextBlock Name="FleetCount" Classes="metric" Text="{Binding FleetCountText}" />
+          <TextBlock Classes="muted" Text="Local groupings" />
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Classes="card" Padding="14,12">
+         <StackPanel Spacing="2">
+          <TextBlock Classes="muted" Text="Registered hosts" />
+          <TextBlock Name="HostCount" Classes="metric" Text="{Binding HostCountText}" />
+          <TextBlock Classes="muted" Text="Address metadata only" />
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="4" Classes="card" Padding="14,12">
+         <StackPanel Spacing="2">
+          <TextBlock Classes="muted" Text="Registered instances" />
+          <TextBlock Name="InstanceCount" Classes="metric" Text="{Binding InstanceCountText}" />
+          <TextBlock Classes="muted" Text="{Binding EndpointCountText}" />
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="6" Classes="card" Padding="14,12">
+         <StackPanel Spacing="2">
+          <TextBlock Classes="muted" Text="Host observations" />
+          <TextBlock Classes="metric" Text="—" AutomationProperties.Name="Unavailable" />
+          <TextBlock Classes="muted" Text="Unavailable · not contacted" />
+         </StackPanel>
+        </Border>
+       </Grid>
+       <Border Name="SummaryCompact" Classes="raised" Padding="12,8" IsVisible="False">
+        <TextBlock Name="SummaryCompactText" Classes="secondary" FontSize="12.5" Text="{Binding InventorySummaryText}" />
+       </Border>
+
+       <Grid Name="InventoryLayout" ColumnDefinitions="*,16,300" RowDefinitions="Auto,16,Auto">
+        <!-- Registered inventory -->
+        <Border Name="InventoryCard" Classes="card" VerticalAlignment="Top">
+         <StackPanel>
+          <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,10">
+           <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="h3" Text="Registered inventory" AutomationProperties.HeadingLevel="3" />
+            <TextBlock Name="SearchSummary" Classes="muted" Text="{Binding SearchSummary}" AutomationProperties.LiveSetting="Polite" />
+           </StackPanel>
+           <Border Grid.Column="1" Classes="raised" Padding="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+             <RadioButton Name="ShowHierarchyView" Classes="segment" GroupName="InventoryView" Content="All items"
+              IsChecked="{Binding IsHierarchyView, Mode=TwoWay}" AutomationProperties.Name="Show all items: fleets, hosts and instances" />
+             <RadioButton Name="ShowInstanceView" Classes="segment" GroupName="InventoryView" Content="Instances"
+              IsChecked="{Binding IsInstanceView, Mode=TwoWay}" AutomationProperties.Name="Show instances only" />
+            </StackPanel>
+           </Border>
+          </Grid>
+          <StackPanel Margin="16,0,16,12" Spacing="6">
+           <Label Name="InventorySearchLabel" Content="_Search inventory" Target="{Binding #InventorySearchInput}" />
+           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Name="InventorySearchInput" Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="Names, addresses, services, Java TCP or Bedrock UDP ports"
+             AutomationProperties.Name="Search inventory" AutomationProperties.HelpText="All terms must match the same target or its parent context. Escape clears.">
+             <TextBox.InnerLeftContent>
+              <local:ShellIcon Data="{StaticResource IconSearch}" Foreground="{DynamicResource TextMuted}" Margin="10,0,0,0" />
+             </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button Name="ClearInventorySearch" Grid.Column="1" Classes="secondary" Content="Clear search" Click="ClearSearchClick" IsEnabled="{Binding HasSearchQuery}" />
+           </Grid>
+           <TextBlock Classes="muted" Text="Ctrl+F or ⌘F to search · Escape in the search field to clear · All terms must match one target; matches keep their fleet and host context." />
+          </StackPanel>
+          <Border Classes="divider" />
+
+          <!-- States: closed, empty store, no matches and Instances-view gaps are distinct. -->
+          <StackPanel Name="StorageClosedState" Margin="16" Spacing="8" IsVisible="{Binding ShowStorageClosedInventory}">
+           <TextBlock FontWeight="SemiBold" Text="No local snapshot to display" />
+           <TextBlock Classes="secondary" Text="Open local storage to read registered metadata. If the store is open but its read failed, reload from this page." />
+           <Button Name="GoToStorage" Classes="secondary" Content="Go to Local storage" Click="ShowStorageClick" HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel Margin="16" Spacing="8" IsVisible="{Binding ShowEmptyInventory}">
+           <TextBlock Name="EmptyState" IsVisible="{Binding ShowEmptyInventory}" FontWeight="SemiBold"
+            Text="No registered targets to display. Register a fleet, then a host, then an instance. No hosts are discovered automatically." />
+           <Button Name="EmptyRegisterFleet" Classes="secondary" Content="Register fleet…" Click="OpenFleetRegistrationClick" IsEnabled="{Binding CanRegister}" HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel Margin="16" Spacing="8" IsVisible="{Binding HasNoSearchResults}">
+           <TextBlock Name="NoSearchResults" IsVisible="{Binding HasNoSearchResults}" FontWeight="SemiBold"
+            Text="No registered targets match this search. Clear search to view the full inventory." />
+          </StackPanel>
+          <Border Name="InstanceListNoticeBanner" Classes="raised" Margin="16,12,16,0" Padding="12,8" IsVisible="{Binding HasInstanceListNotice}">
+           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Name="InstanceListNotice" Classes="secondary" Text="{Binding InstanceListNotice}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="link" Content="Show all items" Click="ShowHierarchyClick" VerticalAlignment="Center" />
+           </Grid>
+          </Border>
+
+          <!-- All items: fleets, hosts (including empty parents) and instances. -->
+          <StackPanel IsVisible="{Binding ShowHierarchyList}">
+           <Label Name="HierarchyLabel" Content="Registered _targets" Target="{Binding #InventoryHierarchy}" Margin="16,10,16,4" />
+           <ListBox Name="InventoryHierarchy" Classes="table" ItemsSource="{Binding VisibleTree}" SelectedItem="{Binding SelectedHierarchyRow, Mode=TwoWay}"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Registered fleets, hosts and instances"
+            AutomationProperties.HelpText="Select with arrow keys to inspect read-only cached metadata. Registration parents are unchanged.">
+            <ListBox.Styles>
+             <Style Selector="ListBoxItem" x:DataType="p:InventoryTreeRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleText}" />
+             </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+             <DataTemplate x:DataType="p:InventoryTreeRow">
+              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" MinHeight="44">
+               <Border Classes="selectionBar" IsVisible="{Binding $parent[ListBoxItem].IsSelected}" />
+               <Border Grid.Column="1" Width="{Binding IndentWidth}" />
+               <Panel Grid.Column="2" Margin="14,10,0,0" VerticalAlignment="Top">
+                <local:ShellIcon Data="{StaticResource IconFleet}" IsVisible="{Binding IsFleet}" />
+                <local:ShellIcon Data="{StaticResource IconHost}" IsVisible="{Binding IsHost}" />
+                <local:ShellIcon Data="{StaticResource IconInstance}" IsVisible="{Binding IsInstance}" />
+               </Panel>
+               <StackPanel Grid.Column="3" Margin="10,8,8,8" Spacing="1">
+                <TextBlock>
+                 <Run Text="{Binding KindLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                 <Run Text=" " />
+                 <Run Text="{Binding Title}" FontWeight="SemiBold" />
+                </TextBlock>
+                <TextBlock Classes="muted" Text="{Binding Context}" />
+                <TextBlock Classes="mono" FontSize="12" Text="{Binding DetailsText}" IsVisible="{Binding HasDetails}" />
+               </StackPanel>
+               <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" Margin="8,10,14,8" VerticalAlignment="Top">
+                <local:ShellIcon Data="{StaticResource IconUnknown}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" IsVisible="{Binding !IsFleet}" />
+                <TextBlock Classes="muted" Text="{Binding Status}" />
+               </StackPanel>
+              </Grid>
+             </DataTemplate>
+            </ListBox.ItemTemplate>
+           </ListBox>
+          </StackPanel>
+
+          <!-- Instances: dense table with full parent context. -->
+          <StackPanel IsVisible="{Binding ShowInstanceList}">
+           <Label Name="InstanceInspectorLabel" Content="Registered i_nstances" Target="{Binding #InstanceInspectorSelector}" Margin="16,10,16,4" />
+           <Border Name="InstanceColumnHeaders" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1">
+            <Grid ColumnDefinitions="3,2*,1.6*,1.3*,120" Margin="0,6">
+             <TextBlock Grid.Column="1" Classes="muted" FontWeight="SemiBold" Margin="12,0" Text="Instance / host" AutomationProperties.IsColumnHeader="True" />
+             <TextBlock Grid.Column="2" Classes="muted" FontWeight="SemiBold" Margin="8,0" Text="Service metadata" AutomationProperties.IsColumnHeader="True" />
+             <TextBlock Grid.Column="3" Classes="muted" FontWeight="SemiBold" Margin="8,0" Text="Endpoints" AutomationProperties.IsColumnHeader="True" />
+             <TextBlock Grid.Column="4" Classes="muted" FontWeight="SemiBold" Margin="8,0" Text="Enrollment" AutomationProperties.IsColumnHeader="True" />
+            </Grid>
+           </Border>
+           <ListBox Name="InstanceInspectorSelector" Classes="table" ItemsSource="{Binding VisibleInstances}" SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"
+            HorizontalAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            AutomationProperties.Name="Inspect registered instance" AutomationProperties.HelpText="Select with arrow keys to inspect read-only cached metadata. Registration parents are unchanged.">
+            <ListBox.Styles>
+             <Style Selector="ListBoxItem" x:DataType="p:InstanceInspectorEntry">
+              <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+             </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+             <DataTemplate x:DataType="p:InstanceInspectorEntry">
+              <Grid ColumnDefinitions="3,2*,1.6*,1.3*,120" MinHeight="52">
+               <Border Classes="selectionBar" IsVisible="{Binding $parent[ListBoxItem].IsSelected}" />
+               <StackPanel Grid.Column="1" Margin="12,8" Spacing="1" VerticalAlignment="Center">
+                <TextBlock Classes="rowName" Text="{Binding InstanceName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding ContextLabel}" TextWrapping="Wrap" />
+               </StackPanel>
+               <TextBlock Grid.Column="2" Classes="mono secondary" Margin="8" VerticalAlignment="Center" Text="{Binding ServiceName}" TextWrapping="Wrap" />
+               <TextBlock Grid.Column="3" Classes="mono" FontSize="12" Margin="8" VerticalAlignment="Center" Text="{Binding EndpointSummaryText}" TextWrapping="Wrap" />
+               <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" Margin="8" VerticalAlignment="Center">
+                <local:ShellIcon Data="{StaticResource IconUnknown}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" />
+                <TextBlock Classes="secondary" FontSize="12.5" Text="Not enrolled" />
+               </StackPanel>
+              </Grid>
+             </DataTemplate>
+            </ListBox.ItemTemplate>
+           </ListBox>
+          </StackPanel>
+
+          <Border Classes="divider" />
+          <StackPanel Margin="16,12" Spacing="8">
+           <TextBlock Classes="muted" Text="Status / last contact: unknown · Uptime, players, TPS/MSPT, CPU, RAM, heap, disk, latency and alerts: unavailable. No agent transport or probes are implemented." />
+           <Button Name="RemoteOperations" Classes="secondary" IsEnabled="{Binding CanOperate}" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+             <local:ShellIcon Data="{StaticResource IconLock}" />
+             <TextBlock Text="Remote operations unavailable — agent enrollment and authorization required" />
+            </StackPanel>
+           </Button>
+          </StackPanel>
+         </StackPanel>
+        </Border>
+
+        <!-- Contextual read-only inspector -->
+        <Border Name="InspectorCard" Grid.Column="2" Classes="card" Padding="16" VerticalAlignment="Top"
+         AutomationProperties.LandmarkType="Complementary" AutomationProperties.Name="Inspector">
+         <StackPanel Spacing="12">
+          <TextBlock Classes="eyebrow" Text="INSPECTOR" />
+          <TextBlock Name="InspectorPrompt" Classes="secondary" Text="{Binding InspectorPrompt}" IsVisible="{Binding !HasInspectedTarget}" AutomationProperties.LiveSetting="Polite" />
+
+          <StackPanel Name="InstanceInspectorDetails" IsVisible="{Binding HasInspectedInstance}" Spacing="12">
+           <Grid ColumnDefinitions="Auto,*">
+            <Border Width="34" Height="34" CornerRadius="8" Classes="raised" VerticalAlignment="Top">
+             <local:ShellIcon Data="{StaticResource IconInstance}" HorizontalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Name="InspectedInstanceName" Classes="h2" Text="{Binding SelectedInstance.InstanceName}" TextWrapping="Wrap" />
+             <TextBlock Name="InspectedContext" Classes="muted" Text="{Binding SelectedInstance.ContextLabel}" TextWrapping="Wrap" />
+            </StackPanel>
+           </Grid>
+           <Grid ColumnDefinitions="Auto,*">
+            <local:ShellIcon Data="{StaticResource IconUnknown}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" />
+            <TextBlock Name="InspectedConnectionSummary" Grid.Column="1" Margin="6,0,0,0" Classes="secondary" FontSize="12.5" Text="Not enrolled / unknown · Host contact unavailable" TextWrapping="Wrap" />
+           </Grid>
+           <Border Classes="divider" />
+           <TextBlock Classes="h3" Text="Registered metadata" />
+           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+            <TextBlock Classes="key" Text="Fleet" />
+            <TextBlock Grid.Column="1" Name="InspectedFleetName" Text="{Binding SelectedInstance.FleetName}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Classes="key" Text="Host" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="InspectedHostName" Text="{Binding SelectedInstance.HostName}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="2" Classes="key" Text="Host address" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="InspectedHostAddress" Classes="mono" Text="{Binding SelectedInstance.HostAddress}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="3" Classes="key" Text="Service metadata" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Name="InspectedServiceName" Classes="mono" Text="{Binding SelectedInstance.ServiceName}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="4" Classes="key" Text="Registered" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Name="InspectedRegistrationTime" Classes="mono" Text="{Binding SelectedInstance.RegisteredAtText}" TextWrapping="Wrap" />
+           </Grid>
+           <Border Classes="divider" />
+           <TextBlock Classes="h3" Text="Registered endpoints · metadata only, not probed" TextWrapping="Wrap" />
+           <ItemsControl Name="InspectedEndpoints" ItemsSource="{Binding SelectedInstance.Endpoints}">
+            <ItemsControl.ItemTemplate>
+             <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="mono" FontSize="12" Margin="0,2" Text="{Binding}" TextWrapping="Wrap" />
+             </DataTemplate>
+            </ItemsControl.ItemTemplate>
+           </ItemsControl>
+           <Border Classes="divider" />
+           <TextBlock Classes="h3" Text="Local snapshot" />
+           <TextBlock Name="InspectedSnapshotTime" Classes="mono" Text="{Binding SelectedInstance.SnapshotReadAtText}" TextWrapping="Wrap" />
+           <TextBlock Classes="muted" Text="Local cache read time. It is not a host contact or health observation." />
+           <TextBlock Name="InspectedUnknownStatus" Classes="secondary" FontSize="12.5" TextWrapping="Wrap"
+            Text="Enrollment: not enrolled / unknown · Health: unknown (not probed) · Last host contact: unavailable · Players, TPS/MSPT, memory and alerts: unavailable." />
+          </StackPanel>
+
+          <StackPanel Name="ParentInspectorDetails" IsVisible="{Binding HasInspectedParent}" Spacing="12">
+           <Grid ColumnDefinitions="Auto,*">
+            <Border Width="34" Height="34" CornerRadius="8" Classes="raised" VerticalAlignment="Top">
+             <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <local:ShellIcon Data="{StaticResource IconFleet}" IsVisible="{Binding SelectedParent.IsFleet, FallbackValue=False}" />
+              <local:ShellIcon Data="{StaticResource IconHost}" IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}" />
+             </Panel>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
+             <TextBlock Name="InspectedParentKind" Classes="eyebrow" Text="{Binding SelectedParent.KindLabel}" />
+             <TextBlock Name="InspectedParentName" Classes="h2" Text="{Binding SelectedParent.Name}" TextWrapping="Wrap" />
+             <TextBlock Name="InspectedParentContext" Classes="muted" Text="{Binding SelectedParent.ContextLabel}" TextWrapping="Wrap" />
+            </StackPanel>
+           </Grid>
+           <Border Classes="divider" />
+           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+            <TextBlock Classes="key" Text="Fleet" />
+            <TextBlock Grid.Column="1" Name="InspectedParentFleet" Text="{Binding SelectedParent.FleetName}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Classes="key" Text="Address" IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="InspectedParentAddress" Classes="mono" Text="{Binding SelectedParent.HostAddress}" IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="2" Classes="key" Text="Hosts" IsVisible="{Binding SelectedParent.IsFleet, FallbackValue=False}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="InspectedParentHosts" Text="{Binding SelectedParent.HostCountText}" IsVisible="{Binding SelectedParent.IsFleet, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="3" Classes="key" Text="Instances" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Name="InspectedParentInstances" Text="{Binding SelectedParent.InstanceCountText}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="4" Classes="key" Text="Registered" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Name="InspectedParentRegistered" Classes="mono" Text="{Binding SelectedParent.RegisteredAtText}" TextWrapping="Wrap" />
+           </Grid>
+           <Border Classes="divider" />
+           <TextBlock Classes="h3" Text="Local snapshot" />
+           <TextBlock Name="InspectedParentSnapshotTime" Classes="mono" Text="{Binding SelectedParent.SnapshotReadAtText}" TextWrapping="Wrap" />
+           <TextBlock Name="InspectedParentStatus" Classes="secondary" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding SelectedParent.IsHost, FallbackValue=False}"
+            Text="Enrollment: not enrolled / unknown · Health: unknown (not probed) · Last host contact: unavailable. Registration is metadata only." />
+           <TextBlock Classes="secondary" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding SelectedParent.IsFleet, FallbackValue=False}"
+            Text="Fleets are local groupings. Enrollment, health and host contact do not apply." />
+          </StackPanel>
+
+          <Border Name="InspectorNoticeBorder" Classes="raised" Padding="10,8">
+           <Grid ColumnDefinitions="Auto,*">
+            <local:ShellIcon Data="{StaticResource IconInfo}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+            <TextBlock Grid.Column="1" Name="InspectorNotice" Classes="secondary" FontSize="12.5" Text="{Binding InspectorNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+           </Grid>
+          </Border>
+         </StackPanel>
+        </Border>
+       </Grid>
+      </StackPanel>
+     </Panel>
+    </ScrollViewer>
+
+    <!-- Status strip -->
+    <Border Grid.Row="3" Padding="24,6" Background="{DynamicResource SurfaceNav}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0">
+     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+      <local:ShellIcon Data="{StaticResource IconDatabase}" Foreground="{DynamicResource TextMuted}" Width="14" Height="14" Margin="0,0,8,0" />
+      <TextBlock Grid.Column="1" Name="State" Classes="muted" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Grid.Column="2" Name="BusyIndicator" Classes="muted" FontWeight="SemiBold" Margin="12,0,0,0" Text="Working…" IsVisible="{Binding IsBusy}" />
+      <Panel Name="RailRegistrationGateSlot" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" IsVisible="False">
+       <TextBlock Name="CompactRegistrationGate" Classes="muted" Text="{Binding RegistrationGateText}" IsVisible="{Binding HasRegistrationGate}" />
+      </Panel>
+     </Grid>
+    </Border>
+   </Grid>
+  </Grid>
+
+  <!-- ============ Registration modal layer ============ -->
+  <Border Name="RegistrationOverlay" Background="{DynamicResource SurfaceScrim}" IsVisible="{Binding IsRegistrationOpen}">
+   <Border Name="RegistrationDialog" Classes="dialog" MaxWidth="560" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+    KeyboardNavigation.TabNavigation="Cycle">
+    <Panel>
+
+     <!-- Register fleet -->
+     <Grid Name="FleetRegistrationPanel" RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsFleetRegistrationOpen}" IsEnabled="{Binding IsFleetRegistrationOpen}"
+      AutomationProperties.Name="Register fleet">
+      <TextBlock Classes="h2" Margin="20,18,20,10" Text="Register fleet" AutomationProperties.HeadingLevel="2" />
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel Margin="20,0,20,12" Spacing="8">
+        <Border Classes="banner">
+         <Grid ColumnDefinitions="Auto,*">
+          <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconInfo}" />
+          <TextBlock Grid.Column="1" Text="Metadata registration only. Nothing is sent to any host; no discovery, enrollment or adoption is performed." />
+         </Grid>
+        </Border>
+        <Label Name="FleetNameLabel" Content="_Fleet name" Target="{Binding #FleetNameInput}" Margin="0,6,0,0" />
+        <TextBox Name="FleetNameInput" Text="{Binding FleetName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" PlaceholderText="Fleet name" AutomationProperties.Name="Fleet name" />
+        <TextBlock Name="FleetRegistrationHint" Classes="secondary" FontSize="12.5" Text="{Binding FleetRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Name="FleetRegistrationError" Foreground="{DynamicResource ErrorText}" FontWeight="SemiBold" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+       </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="20,12">
+       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Name="CloseFleetRegistration" Classes="secondary" Content="Cancel" Click="CancelRegistrationClick" IsEnabled="{Binding CanDismissRegistration}" />
+        <Button Name="RegisterFleet" Classes="primary" Content="Register _fleet" Click="FleetClick" IsEnabled="{Binding CanSubmitFleetRegistration}" AutomationProperties.HelpText="{Binding FleetRegistrationHint}" />
+       </StackPanel>
+      </Border>
+     </Grid>
+
+     <!-- Register host -->
+     <Grid Name="HostRegistrationPanel" RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsHostRegistrationOpen}" IsEnabled="{Binding IsHostRegistrationOpen}"
+      AutomationProperties.Name="Register host">
+      <TextBlock Classes="h2" Margin="20,18,20,10" Text="Register host" AutomationProperties.HeadingLevel="2" />
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel Margin="20,0,20,12" Spacing="8">
+        <Border Classes="banner">
+         <Grid ColumnDefinitions="Auto,*">
+          <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconInfo}" />
+          <TextBlock Grid.Column="1" Text="Metadata registration only. The address is not contacted, resolved or enrolled." />
+         </Grid>
+        </Border>
+        <Label Name="FleetSelectorLabel" Content="_Parent fleet" Target="{Binding #FleetSelector}" Margin="0,6,0,0" />
+        <local:MetadataSelector Name="FleetSelector" ItemsSource="{Binding Fleets}" SelectedItem="{Binding SelectedFleet, Mode=TwoWay}" FleetContext="{Binding Fleets}"
+         AutomationProperties.HelpText="{Binding HostRegistrationHint}" AutomationProperties.Name="Parent fleet" HorizontalAlignment="Stretch" />
+        <Label Name="HostNameLabel" Content="Host _name" Target="{Binding #HostNameInput}" />
+        <TextBox Name="HostNameInput" Text="{Binding HostName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host name" AutomationProperties.Name="Host name" />
+        <Label Name="HostAddressLabel" Content="Host _address" Target="{Binding #HostAddressInput}" />
+        <TextBox Name="HostAddressInput" Classes="mono" Text="{Binding HostAddress, Mode=TwoWay}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" PlaceholderText="Host IP address or DNS name" AutomationProperties.Name="Host address" />
+        <TextBlock Name="HostRegistrationHint" Classes="secondary" FontSize="12.5" Text="{Binding HostRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Name="HostRegistrationError" Foreground="{DynamicResource ErrorText}" FontWeight="SemiBold" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+       </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="20,12">
+       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Name="CloseHostRegistration" Classes="secondary" Content="Cancel" Click="CancelRegistrationClick" IsEnabled="{Binding CanDismissRegistration}" />
+        <Button Name="RegisterHost" Classes="primary" Content="Register _host" Click="HostClick" IsEnabled="{Binding CanSubmitHostRegistration}" AutomationProperties.HelpText="{Binding HostRegistrationHint}" />
+       </StackPanel>
+      </Border>
+     </Grid>
+
+     <!-- Register instance -->
+     <Grid Name="InstanceRegistrationPanel" RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsInstanceRegistrationOpen}" IsEnabled="{Binding IsInstanceRegistrationOpen}"
+      AutomationProperties.Name="Register instance">
+      <TextBlock Classes="h2" Margin="20,18,20,10" Text="Register instance" AutomationProperties.HeadingLevel="2" />
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel Margin="20,0,20,12" Spacing="8">
+        <Border Classes="banner">
+         <Grid ColumnDefinitions="Auto,*">
+          <local:ShellIcon Classes="bannerIcon" Data="{StaticResource IconInfo}" />
+          <TextBlock Grid.Column="1" Text="Metadata registration only. No service is inspected or adopted, and ports are not probed or opened." />
+         </Grid>
+        </Border>
+        <Label Name="HostSelectorLabel" Content="Parent hos_t" Target="{Binding #HostSelector}" Margin="0,6,0,0" />
+        <local:MetadataSelector Name="HostSelector" ItemsSource="{Binding Hosts}" SelectedItem="{Binding SelectedHost, Mode=TwoWay}" FleetContext="{Binding Fleets}"
+         AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" AutomationProperties.Name="Parent host" HorizontalAlignment="Stretch" />
+        <Label Name="InstanceNameLabel" Content="Instance na_me" Target="{Binding #InstanceNameInput}" />
+        <TextBox Name="InstanceNameInput" Text="{Binding InstanceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Instance name" AutomationProperties.Name="Instance name" />
+        <Label Name="ServiceNameLabel" Content="_Service metadata name" Target="{Binding #ServiceNameInput}" />
+        <TextBox Name="ServiceNameInput" Classes="mono" Text="{Binding ServiceName, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="systemd service name" AutomationProperties.Name="Service metadata name" />
+        <Grid Name="PortFields" ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto">
+         <Label Name="JavaPortLabel" Content="_Java TCP port (blank to omit)" Target="{Binding #JavaPortInput}" />
+         <TextBox Grid.Row="1" Name="JavaPortInput" Classes="mono" Text="{Binding JavaPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Java TCP port (blank to omit)" AutomationProperties.Name="Java TCP port" />
+         <Label Grid.Column="2" Name="BedrockPortLabel" Content="_Bedrock UDP port (blank to omit)" Target="{Binding #BedrockPortInput}" />
+         <TextBox Grid.Row="1" Grid.Column="2" Name="BedrockPortInput" Classes="mono" Text="{Binding BedrockPort, Mode=TwoWay}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" PlaceholderText="Bedrock UDP port (blank to omit)" AutomationProperties.Name="Bedrock UDP port" />
+        </Grid>
+        <TextBlock Classes="muted" Text="At least one endpoint. Each supplied port is a decimal integer from 1 to 65535. Java TCP and Bedrock UDP are separate even when the numbers match." />
+        <TextBlock Name="InstanceRegistrationHint" Classes="secondary" FontSize="12.5" Text="{Binding InstanceRegistrationHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Name="InstanceRegistrationError" Foreground="{DynamicResource ErrorText}" FontWeight="SemiBold" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+       </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="20,12">
+       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Name="CloseInstanceRegistration" Classes="secondary" Content="Cancel" Click="CancelRegistrationClick" IsEnabled="{Binding CanDismissRegistration}" />
+        <Button Name="RegisterInstance" Classes="primary" Content="Register _instance" Click="InstanceClick" IsEnabled="{Binding CanSubmitInstanceRegistration}" AutomationProperties.HelpText="{Binding InstanceRegistrationHint}" />
+       </StackPanel>
+      </Border>
+     </Grid>
+    </Panel>
+   </Border>
+  </Border>
+ </Panel>
 </Window>

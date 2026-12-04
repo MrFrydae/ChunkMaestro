@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 
 namespace ChunkMaestro.Presentation;
 
-public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, string? storagePath = null) : INotifyPropertyChanged, IAsyncDisposable
+public sealed partial class FleetViewModel(Func<bool, Task<IFleetInventory>> open, string? storagePath = null) : INotifyPropertyChanged, IAsyncDisposable
 {
     private IFleetInventory? inventory;
     private bool busy;
@@ -21,10 +21,15 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     private string searchQuery = "";
     private InventorySearchIndex? searchIndex;
     private InstanceInspectorEntry? selectedInstance;
+    private InventoryParentEntry? selectedParent;
     private IReadOnlyList<InstanceInspectorEntry> visibleInstances = [];
+    private IReadOnlyList<InventoryTreeRow> visibleTree = [];
     private int totalInstances;
     private int totalItems;
     private int visibleItems;
+    private int fleetCount;
+    private int hostCount;
+    private int endpointCount;
     private string fleetName = "";
     private string hostName = "";
     private string hostAddress = "";
@@ -53,6 +58,9 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         get;
     } = [];
     public IReadOnlyList<InstanceInspectorEntry> VisibleInstances => visibleInstances;
+
+    /// <summary>Search-filtered hierarchy, including fleets and hosts without children.</summary>
+    public IReadOnlyList<InventoryTreeRow> VisibleTree => visibleTree;
     public InstanceInspectorEntry? SelectedInstance
     {
         get => selectedInstance;
@@ -60,17 +68,72 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         {
             // Resolve identity against this view's current snapshot, never caller-supplied details.
             selectedInstance = value is null ? null : VisibleInstances.FirstOrDefault(instance => instance.Id == value.Id);
-            Changed();
-            Changed(nameof(HasInspectedInstance));
-            Changed(nameof(InspectorPrompt));
+            if (selectedInstance is not null)
+            {
+                selectedParent = null;
+            }
+
+            NotifySelection();
         }
     }
+
+    /// <summary>Selected fleet or host for read-only inspection. Never changes registration parents.</summary>
+    public InventoryParentEntry? SelectedParent
+    {
+        get => selectedParent;
+        set
+        {
+            selectedParent = value is null ? null : visibleTree.Select(row => row.Parent).FirstOrDefault(parent => parent is not null && parent.IsSameTarget(value));
+            if (selectedParent is not null)
+            {
+                selectedInstance = null;
+            }
+
+            NotifySelection();
+        }
+    }
+
+    /// <summary>Hierarchy selection projected from the single inspected target.</summary>
+    public InventoryTreeRow? SelectedHierarchyRow
+    {
+        get
+        {
+            if (selectedInstance is not null)
+            {
+                return visibleTree.FirstOrDefault(row => row.Instance is not null && row.Instance.Id == selectedInstance.Id);
+            }
+
+            return selectedParent is null ? null : visibleTree.FirstOrDefault(row => selectedParent.IsSameTarget(row.Parent));
+        }
+        set
+        {
+            if (value?.Instance is not null)
+            {
+                SelectedInstance = value.Instance;
+            }
+            else if (value?.Parent is not null)
+            {
+                SelectedParent = value.Parent;
+            }
+            else
+            {
+                selectedInstance = null;
+                selectedParent = null;
+                NotifySelection();
+            }
+        }
+    }
+
     public bool HasInspectedInstance => SelectedInstance is not null;
-    public string InspectorPrompt => HasInspectedInstance ? "" :
+    public bool HasInspectedParent => SelectedParent is not null;
+    public bool HasInspectedTarget => HasInspectedInstance || HasInspectedParent;
+    public string InspectorPrompt => HasInspectedTarget ? "" :
         searchIndex is null ? "Open local storage, then select a registered instance to inspect its cached metadata." :
-        totalInstances == 0 ? "No instances are registered. Register a fleet and host, then an instance below." :
-        VisibleInstances.Count == 0 ? "No instances match this search. Clear search to select an instance." :
-        "Select a registered instance above to inspect its cached metadata.";
+        totalItems == 0 ? "No instances are registered. Register a fleet and host, then an instance." :
+        totalInstances == 0 ? "No instances are registered. Register a fleet and host, then an instance. Select a fleet or host in Hierarchy view to inspect it." :
+        visibleItems == 0 ? "No registered targets match this search. Clear search to select a target." :
+        VisibleInstances.Count == 0 ? "No instances match this search. Clear search to select an instance, or inspect matching fleets and hosts in Hierarchy view." :
+        "Select a registered instance to inspect its cached metadata. Hierarchy view also inspects fleets and hosts.";
     public string InspectorNotice => closing ? "Local storage is closing. Retained cached details only; remote state is unknown." :
         busy ? "Local storage action pending. Displaying the previous cached snapshot; remote state is unknown." :
         writeNeedsReload ? "Cached details may be stale. Registration outcome is unknown. Reload successfully and check saved metadata before registering again." :
@@ -95,13 +158,15 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     } = storagePath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChunkMaestro", "Fleet");
     public bool LocalStorageConfirmed
     {
-        get => confirmed; set
+        get => confirmed;
+        set
         {
             confirmed = value;
             Changed();
             Changed(nameof(CanOpen));
+            Changed(nameof(StorageStateDetail));
+            Changed(nameof(OpenStorageHint));
         }
-
     }
 
     public bool CanOpen => confirmed && inventory is null && !busy && !closing;
@@ -140,27 +205,29 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     public bool IsEmpty => Rows.Count == 0;
     public bool HasReadFailure
     {
-        get; private set;
+        get;
+        private set;
     }
 
     public string Status
     {
-        get => status; private set
+        get => status;
+        private set
         {
             status = value;
             Changed();
         }
-
     }
 
     public string Error
     {
-        get => error; private set
+        get => error;
+        private set
         {
             error = value;
             Changed();
+            Changed(nameof(HasError));
         }
-
     }
 
     public string FleetName
@@ -198,18 +265,19 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         get => bedrockPort;
         set => SetRegistrationValue(ref bedrockPort, value);
     }
+    /// <summary>Registration parent; resolved by stable ID against the current snapshot, never by name.</summary>
     public Fleet? SelectedFleet
     {
         get => selectedFleet;
-        set => SetRegistrationValue(ref selectedFleet, value);
+        set => SetRegistrationValue(ref selectedFleet, CurrentFleet(value));
     }
 
+    /// <summary>Registration parent; resolved by stable ID against the current snapshot, never by name.</summary>
     public Host? SelectedHost
     {
         get => selectedHost;
-        set => SetRegistrationValue(ref selectedHost, value);
+        set => SetRegistrationValue(ref selectedHost, CurrentHost(value));
     }
-
 
     public Task OpenAsync() => RunAsync(async () =>
     {
@@ -219,18 +287,21 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         }
 
         inventory = await open(confirmed);
-        if (!closing)
+        if (closing)
         {
-            await ReadAsync();
+            return;
         }
+
+        ActiveSection = ShellSection.Inventory;
+        await ReadAsync();
     });
     public Task ReloadAsync() => RunAsync(ReadAsync);
-    public Task RegisterFleetAsync() => RegisterAsync(store => store.RegisterFleetAsync(new FleetId(Guid.NewGuid()), FleetName));
-    public Task RegisterHostAsync() => RegisterAsync(store => store.RegisterHostAsync(new HostId(Guid.NewGuid()),
-        SelectedFleet?.Id ?? throw Invalid(), HostName, HostAddress));
-    public Task RegisterInstanceAsync() => RegisterAsync(store =>
+    public Task RegisterFleetAsync() => RegisterAsync(RegistrationKind.Fleet, store => store.RegisterFleetAsync(new FleetId(Guid.NewGuid()), FleetName));
+    public Task RegisterHostAsync() => RegisterAsync(RegistrationKind.Host, store => store.RegisterHostAsync(new HostId(Guid.NewGuid()),
+        CurrentFleet(SelectedFleet)?.Id ?? throw Invalid(), HostName, HostAddress));
+    public Task RegisterInstanceAsync() => RegisterAsync(RegistrationKind.Instance, store =>
     {
-        Host host = SelectedHost ?? throw Invalid();
+        Host host = CurrentHost(SelectedHost) ?? throw Invalid();
         List<Endpoint> endpoints = [];
         AddEndpoint(endpoints, EndpointEdition.Java, JavaPort, host.Address);
         AddEndpoint(endpoints, EndpointEdition.Bedrock, BedrockPort, host.Address);
@@ -241,32 +312,42 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
 
         return store.RegisterInstanceAsync(new InstanceId(Guid.NewGuid()), host.Id, InstanceName, ServiceName, endpoints);
     });
-    private Task RegisterAsync(Func<IFleetInventory, Task> write)
+    private async Task RegisterAsync(RegistrationKind kind, Func<IFleetInventory, Task> write)
     {
         if (!CanRegister)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return RunAsync(async () =>
-{
-    try
-    {
-        await write(inventory!);
-    }
-    catch (Exception exception) when (exception is not FleetStorageException storageException || storageException.Failure != StorageFailure.InvalidRegistration)
-    {
-        writeNeedsReload = true;
-        Status = "Cached metadata may be stale. Local registration outcome is unknown; previous display retained. This is not a host contact.";
-        Error = "Local registration outcome is unknown. Reload successfully to check saved metadata before another registration. Do not repeat the previous registration without checking. Preserve existing storage for recovery.";
-        return;
-    }
+        bool completed = false;
+        await RunAsync(async () =>
+        {
+            try
+            {
+                await write(inventory!);
+            }
+            catch (Exception exception) when (exception is not FleetStorageException storageException || storageException.Failure != StorageFailure.InvalidRegistration)
+            {
+                writeNeedsReload = true;
+                Status = "Cached metadata may be stale. Local registration outcome is unknown; previous display retained. This is not a host contact.";
+                Error = "Local registration outcome is unknown. Reload successfully to check saved metadata before another registration. Do not repeat the previous registration without checking. Preserve existing storage for recovery.";
+                return;
+            }
 
-    if (!closing)
-    {
-        await ReadAsync();
-    }
-});
+            if (closing)
+            {
+                return;
+            }
+
+            await ReadAsync();
+            completed = true;
+        });
+        // Validation stays correctable in the open surface. Success or a recovery gate closes it,
+        // so no visible submit control remains for a write whose outcome must be checked first.
+        if (!closing && ActiveRegistration == kind && (completed || writeNeedsReload || HasReadFailure))
+        {
+            ActiveRegistration = RegistrationKind.None;
+        }
     }
     private static void AddEndpoint(List<Endpoint> endpoints, EndpointEdition edition, string port, string address)
     {
@@ -282,6 +363,16 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
 
         endpoints.Add(new Endpoint(edition, address, number));
     }
+    private Fleet? CurrentFleet(Fleet? candidate)
+    {
+        return candidate is null ? null : Fleets.FirstOrDefault(fleet => fleet.Id == candidate.Id);
+    }
+
+    private Host? CurrentHost(Host? candidate)
+    {
+        return candidate is null ? null : Hosts.FirstOrDefault(host => host.Id == candidate.Id);
+    }
+
     private static bool TryParsePort(string port, out int number) =>
         int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out number) && number is >= 1 and <= 65535;
     private static bool IsPortReady(string port) => string.IsNullOrWhiteSpace(port) || TryParsePort(port, out _);
@@ -299,6 +390,10 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
             {
                 return;
             }
+
+            // Native selectors may clear their bindings while items are replaced. Rebind parents by ID.
+            FleetId? parentFleet = selectedFleet?.Id;
+            HostId? parentHost = selectedHost?.Id;
             Fleets.Clear();
             Hosts.Clear();
             Rows.Clear();
@@ -312,19 +407,30 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
                 Hosts.Add(host);
             }
 
+            selectedFleet = Fleets.FirstOrDefault(fleet => fleet.Id == parentFleet);
+            selectedHost = Hosts.FirstOrDefault(host => host.Id == parentHost);
+            Changed(nameof(SelectedFleet));
+            Changed(nameof(SelectedHost));
+            NotifyRegistrationGuidance();
+
             searchIndex = new InventorySearchIndex(snapshot);
             InventorySearchResult all = searchIndex.Filter("");
             totalItems = all.ItemCount;
             totalInstances = all.Instances.Count;
+            fleetCount = snapshot.Fleets.Count;
+            hostCount = snapshot.Hosts.Count;
+            endpointCount = snapshot.Instances.Sum(instance => instance.Endpoints.Count);
             foreach (string row in all.Rows)
             {
                 Rows.Add(row);
             }
+
             RefreshSearch();
             HasReadFailure = false;
             writeNeedsReload = false;
-            Status = $"Local cached metadata · Read {snapshot.RetrievedAt:O} · This is not a host contact.";
+            Status = $"Local cached metadata · Read {InventoryTime.Format(snapshot.RetrievedAt)} · This is not a host contact.";
             Changed(nameof(IsEmpty));
+            NotifySnapshot();
         }
         catch
         {
@@ -337,6 +443,7 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
     {
         InventorySearchResult? result = searchIndex?.Filter(SearchQuery);
         InstanceId? selectedId = SelectedInstance?.Id;
+        InventoryParentEntry? parent = SelectedParent;
         VisibleRows.Clear();
         visibleItems = result?.ItemCount ?? 0;
         if (result is not null)
@@ -348,12 +455,17 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         }
 
         visibleInstances = result?.Instances ?? [];
+        visibleTree = result?.Tree ?? [];
         Changed(nameof(VisibleInstances));
+        Changed(nameof(VisibleTree));
         // A native selector may clear its binding during item replacement. Rebind by the saved ID.
-        SelectedInstance = visibleInstances.FirstOrDefault(instance => instance.Id == selectedId);
+        selectedInstance = selectedId is InstanceId id ? visibleInstances.FirstOrDefault(instance => instance.Id == id) : null;
+        selectedParent = parent is null ? null : visibleTree.Select(row => row.Parent).FirstOrDefault(candidate => candidate is not null && candidate.IsSameTarget(parent));
+        NotifySelection();
         Changed(nameof(HasSearchQuery));
         Changed(nameof(HasNoSearchResults));
         Changed(nameof(SearchSummary));
+        NotifySnapshot();
     }
     private async Task RunAsync(Func<Task> action)
     {
@@ -370,7 +482,6 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         {
             await action();
         }
-
         catch (FleetStorageException exception)
         {
             Error = exception.Failure switch
@@ -385,14 +496,12 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         {
             Error = "Local action failed. Reload to check saved metadata before trying again. Preserve existing storage for recovery.";
         }
-
         finally
         {
             busy = false;
             idle.SetResult();
             NotifyGates();
         }
-
     }
     private static FleetStorageException Invalid() => new(StorageFailure.InvalidRegistration, "Invalid metadata.");
     private void NotifyGates()
@@ -402,6 +511,18 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         Changed(nameof(CanReload));
         NotifyRegistrationGuidance();
         Changed(nameof(InspectorNotice));
+        NotifyShellState();
+    }
+
+    private void NotifySelection()
+    {
+        Changed(nameof(SelectedInstance));
+        Changed(nameof(SelectedParent));
+        Changed(nameof(SelectedHierarchyRow));
+        Changed(nameof(HasInspectedInstance));
+        Changed(nameof(HasInspectedParent));
+        Changed(nameof(HasInspectedTarget));
+        Changed(nameof(InspectorPrompt));
     }
 
     private void SetRegistrationValue<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -410,6 +531,7 @@ public sealed class FleetViewModel(Func<bool, Task<IFleetInventory>> open, strin
         {
             return;
         }
+
         field = value;
         Changed(name);
         NotifyRegistrationGuidance();

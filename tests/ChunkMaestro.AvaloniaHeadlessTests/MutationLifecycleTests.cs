@@ -67,7 +67,8 @@ public sealed class MutationLifecycleTests
     {
         ControlledInventory store = new()
         {
-            WriteFailure = new FleetStorageException(StorageFailure.InvalidRegistration, "injected SQL private-path input")
+            WriteFailure = new FleetStorageException(StorageFailure.InvalidRegistration, "injected SQL private-path input"),
+            IncludeHost = true
         };
         await using FleetViewModel model = Create(store);
         await model.OpenAsync();
@@ -80,8 +81,14 @@ public sealed class MutationLifecycleTests
         model.FleetName = "Corrected";
         await model.RegisterFleetAsync();
         Assert.Equal(2, store.Writes);
+        // A parent object absent from the current snapshot is refused without a service call.
         model.SelectedHost = new Host(new HostId(Guid.NewGuid()), model.Fleets[0].Id,
             "Host", "example.invalid", DateTimeOffset.UtcNow, Observation.Unknown);
+        Assert.Null(model.SelectedHost);
+        await model.RegisterInstanceAsync();
+        Assert.Equal(2, store.Writes);
+        Assert.Contains("Check names", model.Error, StringComparison.Ordinal);
+        model.SelectedHost = model.Hosts.Single();
         model.JavaPort = "65536";
         await model.RegisterInstanceAsync();
         Assert.Equal(2, store.Writes);
@@ -216,6 +223,8 @@ public sealed class MutationLifecycleTests
     private sealed class ControlledInventory : IFleetInventory, IAsyncDisposable
     {
         private readonly List<Fleet> fleets = [new(new FleetId(Guid.NewGuid()), "Cached")];
+        private readonly HostId host = new(Guid.NewGuid());
+        public bool IncludeHost;
         public int Reads;
         public int Writes;
         public int Disposals;
@@ -233,7 +242,10 @@ public sealed class MutationLifecycleTests
             {
                 throw new IOException("injected SQL private-path");
             }
-            return Task.FromResult(new FleetInventory(fleets.ToArray(), [], [], DateTimeOffset.UtcNow));
+            Host[] hosts = IncludeHost
+                ? [new Host(host, fleets[0].Id, "Host", "example.invalid", DateTimeOffset.UtcNow, Observation.Unknown)]
+                : [];
+            return Task.FromResult(new FleetInventory(fleets.ToArray(), hosts, [], DateTimeOffset.UtcNow));
         }
 
         public async Task RegisterFleetAsync(FleetId id, string name, CancellationToken cancellationToken = default)

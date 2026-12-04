@@ -33,8 +33,10 @@ is an attestation, not portable proof of disk locality. Check the directory in
 your OS before confirming; do not share a live database or synchronize it via
 NAS/cloud. Storage's ownership/link/lock checks still apply.
 
-Open the store, register a fleet, select that fleet and register a host, select
-that host and register an instance with at least one endpoint. Java TCP and
+Open the store from **Local storage**, then use the sidebar's **Register fleet**,
+**Register host** and **Register instance** dialogs in that order: a host needs a
+selected parent fleet and an instance needs a selected parent host and at least
+one endpoint. Java TCP and
 Bedrock UDP ports can be supplied independently; blank omits an edition. The
 instance endpoint address uses its selected host address in this slice. Storage
 validates metadata, parent identity, duplicates and endpoint conflicts. No secret
@@ -49,9 +51,50 @@ execution path. No operations are queued. Local inventory can be read without
 internet or host connectivity; no remote cached observations are supplied by
 this storage version. Previously approved agent schedules are outside this slice.
 
+## Shell layout and navigation (issue #50)
+
+The window keeps the native OS titlebar and window controls. A sidebar holds a
+local-store status card, **Inventory** and **Local storage** sections, the three
+registration entry points and a fixed "local metadata only" footer. First launch
+opens **Local storage**. It shows the actual storage directory, including its
+`Fleet` segment, the session-only attestation (default false), **Open local store**
+and **Reload metadata**, plus the existing lifecycle hint. A successful open
+switches to **Inventory**. Switching sections performs no storage I/O.
+
+**Inventory** shows fleet, host and instance counts from the local snapshot
+(never gauges; host observations stay "—"). It also shows one state banner and a
+**Registered inventory** card. The card's default **All items** list shows fleets,
+hosts and instances with their parent context, so empty fleets and hosts stay
+visible, searchable and inspectable. The **Instances** toggle shows a denser
+instance table and explains when matching fleets or hosts appear only in
+**All items**. A read-only inspector shows the selected instance, host or fleet.
+
+The layout reflows instead of clipping:
+
+- At 1180 px and wider, the inspector sits beside the list.
+- From 960 to 1179 px, the inspector moves below the list.
+- Below 960 px, the sidebar collapses to an icon rail whose buttons keep their
+  automation names and tooltips. The summary cards become one wrapped line.
+- At the 720x520 minimum, the registration dialog body scrolls and its footer
+  stays on screen.
+
+Long text wraps. There is no splitter, no persisted pane state and no theme
+toggle; appearance follows the system default.
+
+Banners stay distinct by failure type:
+
+| Situation | Banner style | Guidance |
+| --- | --- | --- |
+| Uncertain write | Error | "Registration outcome unknown" |
+| Failed read | Caution | "Reload failed" |
+| Write returned, then the follow-up read failed | Caution (read failure) | The registration "may already be saved"; it is not described as a failed write to retry. |
+
+A cleanup failure on close is pinned above the workspace and dismisses any open
+registration dialog so it cannot be covered. Drafts are kept.
+
 ## Inventory search
 
-The fleet overview groups registered hosts and instances beneath their parent
+The **All items** list groups registered hosts and instances beneath their parent
 fleets. Search matches names, addresses, service names, edition/transport labels
 and ports in the current local snapshot (Q120/Q128/Q132/Q164). Matching is
 case-insensitive; whitespace-separated terms must all match the same target's
@@ -59,7 +102,9 @@ metadata and parent context. Matching instances retain both Java TCP and Bedrock
 UDP endpoint details and their fleet/host rows. Searching a fleet or host also
 shows its descendants. The result count includes the visible parent items.
 
-Use Ctrl+F (Windows) or Command+F (macOS) to focus and select the search field.
+Use Ctrl+F (Windows) or Command+F (macOS) from either section to show Inventory
+and focus and select the search field. Find is unavailable while a registration
+dialog is open.
 Escape in that field or **Clear search** restores all rows. A no-match message is
 distinct from an empty store. Filtering performs no storage read or remote call,
 does not change registration parents, and remains available on the retained
@@ -68,13 +113,20 @@ This is inventory filtering; the global command palette remains unimplemented.
 
 ## Registered instance inspector
 
-The fleet overview includes a labeled, keyboard-selectable instance list
+Selecting a fleet or host row in **All items** inspects that parent: its fleet,
+address, host/instance counts, registration time (hosts only) and the snapshot
+read time. Parent selection is rebound by stable ID after reload and cleared when
+the parent disappears. Parents are never matched by name, and inspecting one never
+sets a registration parent.
+
+The **Instances** view is a labeled, keyboard-selectable instance list
 (Q25/Q120/Q128/Q129/Q130/Q132/Q141/Q144/Q164, bounded metadata subset).
 Each choice shows instance, fleet, host, address and service context, including
 duplicate names. Tab to the list, Space to select the focused item, and use arrow
 keys to change selection. The read-only inspector shows service metadata, separately
 labeled Java TCP / Bedrock UDP endpoints, instance registration time and the local
-snapshot-read time explicitly marked **NOT a host contact**. Details wrap within
+snapshot-read time explicitly marked **NOT a host contact**. Times use the invariant
+format `yyyy-MM-dd HH:mm:ss UTC±hh:mm`. Details wrap within
 the existing 720-pixel minimum width. Health, enrollment, last contact and
 operational metrics remain unknown/unavailable; selection performs no I/O and
 never changes registration parents or authorizes operations.
@@ -90,6 +142,25 @@ Q129 metrics/actions surface, persistent default-view preferences, native
 screen-reader acceptance or a Windows/macOS runtime acceptance result.
 
 ## Registration guidance
+
+Each registration form is an in-window modal dialog opened from the sidebar (or
+**Register instance…** / the empty-state shortcut).
+
+- **Opening:** refused unless registration is currently allowed. The first field
+  receives focus.
+- **Scope:** the shell behind the dialog is disabled and Tab cycles within the
+  dialog. Hidden dialogs are both invisible and disabled, so their access keys,
+  Enter and raised clicks cannot submit.
+- **Escape:** dismisses the dialog without clearing search or writing. It is
+  refused while the local write runs.
+- **Drafts:** kept until a successful registration.
+- **Validation error:** the dialog stays open with the error shown in place.
+- **Success, uncertain write or read failure:** the dialog closes. Focus returns to
+  the opener or, when a recovery gate disables the opener, to **Reload metadata**.
+- **Selected parents:** rebound to the current snapshot by stable ID after every
+  read. A parent object absent from the current snapshot is refused at selection
+  and again at submit.
+- **Host choices:** labeled with address and parent fleet.
 
 The local metadata forms explain the next missing prerequisite (Q6/Q143/Q144).
 Fleet registration needs a name; host registration needs a selected fleet, name
@@ -129,7 +200,11 @@ No tray/background process or automatic live host commands run.
 ## Appearance and accessibility subset
 
 Native OS titlebar/window controls, system theme default, off-white #FAFAF9 and
-graphite #242427 surfaces, accent #2563EB light / #60A5FA dark. Status uses text,
+graphite #242427 surfaces, accent #2563EB light / #60A5FA dark. Light/dark tokens
+in `src/ChunkMaestro.Desktop/Themes/Tokens.axaml` add layered neutral surfaces,
+accent text and selection fills, control borders distinct from dividers,
+info/caution/error banner colors and legible disabled text. Icons are drawn
+locally from stroke geometry; no icon font or package is added. Status uses text,
 not color alone. Standard focusable native Avalonia controls have automation
 names, persistent visible labels targeting all seven registration inputs,
 access keys, default focus indicators and a scrollable form. Java TCP and
@@ -138,11 +213,37 @@ state/errors request polite/assertive accessibility announcements. These are
 implementation details, not proof of screen-reader interoperability.
 
 Not implemented: persistent UI preferences, manual theme override UI, high
-contrast/colorblind variants, bundled Inter/JetBrains Mono, sidebar, global
+contrast/colorblind variants, bundled Inter/JetBrains Mono, global
 search, topology, console, staging, custom dashboards, compact mode, tray,
-multi-window or installers. System fonts are used. No animation is introduced.
+multi-window or installers. Future sections are absent rather than shown as
+disabled mock navigation. System fonts are used. No animation is introduced.
 These selected v1.0 requirements remain open; do not advertise full accessibility,
 colorblind support or complete Q114–148 fulfillment.
+
+## UI renovation validation (2026-12-04)
+
+These checks ran locally on macOS arm64 with the pinned SDK: locked restore,
+Release build (0 warnings/errors), StyleCheck and generated-inclusive format
+verification. The desktop headless project executed 108 cases, all passing, in
+two consecutive runs. The 89 earlier cases were migrated to drive the real
+sidebar openers and dialogs instead of always-visible forms, keeping their
+assertions. Nineteen new cases cover:
+
+- navigation and storage-path display
+- empty parents in **All items** and parent inspection and rebinding
+- registration-parent rebinding and stale-parent refusal
+- Escape, Find and focus scope in dialogs
+- double Enter and hidden-form submission
+- distinct banners for each failure type
+- busy gates
+- close during a dialog write (disposed once, no follow-up read)
+- cleanup failure with an open dialog
+- layout at 720x520, 1024x768, 1280x800 and 1440x900
+- duplicate host labels (the existing theme case now also checks the added tokens)
+
+Credential and persistence suites were not run for this UI-only change. These
+headless results are not native interaction, screen-reader, Windows or visual
+acceptance; native evidence remains a separate lead and independent stage.
 
 ## Current integration (2026-11-23)
 
@@ -238,3 +339,25 @@ No desktop Windows runtime interaction, installer/signing/notarization,
 screen-reader, native visual, performance, coverage or mutation acceptance is
 claimed. No live host/VM, enrollment, restart, production data, paid service,
 release, independent approval or milestone completion is implied by local checks.
+
+## Lead integration corrections (issue 50)
+
+The lead added identity labels for same-named fleet choices, also used in host
+labels when their parent fleets share a name. Only duplicate names display the
+full fleet identifier; selection and writes still use typed IDs. The compact
+rail has a persistent registration-gate reason in the status strip, outside
+disabled buttons. Native visual inspection also caught an inspector connection
+summary measuring beyond its pane; a constrained Grid now allows it to wrap.
+Focused headless regressions cover these three integration corrections.
+
+A fabricated in-memory native macOS fixture exercises the actual App/MainWindow
+without opening the normal user store or contacting any host. Native platform
+evidence and final independent exact-head verdicts are recorded separately from
+the author's 108-case handoff; neither a design screenshot nor headless layout
+establishes screen-reader, Windows runtime or installer acceptance.
+
+Lead final integration: locked restore, full Release build/style (zero warnings/errors),
+format verification, specification checks and all 111 desktop tests pass (zero
+failed/skipped). Three added regressions cover duplicate fleet identity labels,
+rail gate visibility and constrained inspector-summary wrapping. Native fixture
+observations remain bounded as described above; final independent QA is separate.
