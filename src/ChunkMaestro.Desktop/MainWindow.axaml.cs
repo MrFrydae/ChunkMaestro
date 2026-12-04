@@ -152,7 +152,7 @@ public sealed partial class MainWindow : Window
         }
 
         // A recovery gate disables the opener; the actionable next step is a manual reload.
-        Button reload = Find<Button>("Reload");
+        Button reload = Find<Button>(Model.IsStorageSection ? "StorageReload" : "Reload");
         if (reload.IsEffectivelyVisible && reload.IsEffectivelyEnabled)
         {
             reload.Focus(NavigationMethod.Tab);

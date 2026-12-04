@@ -361,3 +361,13 @@ format verification, specification checks and all 111 desktop tests pass (zero
 failed/skipped). Three added regressions cover duplicate fleet identity labels,
 rail gate visibility and constrained inspector-summary wrapping. Native fixture
 observations remain bounded as described above; final independent QA is separate.
+
+Independent functional review F-01 found that recovery after registration on
+Local storage closed the dialog without restoring keyboard focus: the fallback
+looked only for Inventory's hidden Reload button. The fallback now chooses the
+active page's visible Reload action. Both uncertain-write and returned-write/read-
+failure regressions fail before the correction and pass afterward, including
+manual recovery without another write. The corrected desktop suite executes
+113 cases, all passing with no skips; full build/style and format also pass.
+The original 9f53a4f functional FAIL remains historical; changed-head independent
+acceptance is required rather than promoting this implementer correction.

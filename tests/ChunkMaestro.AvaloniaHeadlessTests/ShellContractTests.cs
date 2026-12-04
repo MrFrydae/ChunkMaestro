@@ -18,6 +18,48 @@ namespace ChunkMaestro.AvaloniaHeadlessTests;
 // but raised clicks and synthetic keys are not native input, OS focus or screen-reader proof.
 public sealed class ShellContractTests
 {
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoragePageRegistrationRecoveryFocusesItsVisibleReloadWithoutReplaying(bool uncertainWrite)
+    {
+        ShellInventory store = ShellInventory.WithEmptyParents();
+        await using FleetViewModel model = Create(store);
+        await model.OpenAsync();
+        MainWindow window = Show(model);
+        try
+        {
+            window.FindControl<RadioButton>("NavStorage")!.IsChecked = true;
+            ShellDriver.OpenRegistration(window, RegistrationKind.Fleet);
+            model.FleetName = "Saved before recovery";
+            store.FailAfterWrite = uncertainWrite;
+            store.FailReadAfterWrite = !uncertainWrite;
+            await ClickAndWaitAsync(model, window.FindControl<Button>("RegisterFleet")!);
+            ShellDriver.Drain();
+            Assert.True(model.IsStorageSection);
+            Assert.False(model.IsRegistrationOpen);
+            Assert.False(model.CanRegister);
+            Assert.Equal(uncertainWrite, model.IsWriteRecoveryRequired);
+            Assert.Equal(!uncertainWrite, model.IsReadRecoveryRequired);
+            Button reload = window.FindControl<Button>("StorageReload")!;
+            Assert.True(reload.IsEffectivelyVisible);
+            Assert.True(reload.IsEffectivelyEnabled);
+            Assert.True(reload.IsFocused);
+            Assert.Equal(1, store.Writes);
+            Assert.Single(store.Memory.Fleets, fleet => fleet.Name == "Saved before recovery");
+            store.Memory.FailRead = false;
+            await ClickAndWaitAsync(model, reload);
+            ShellDriver.Drain();
+            Assert.True(model.CanRegister);
+            Assert.Equal(1, store.Writes);
+            Assert.Single(store.Memory.Fleets, fleet => fleet.Name == "Saved before recovery");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task DockedInspectorConnectionSummaryWrapsInsideTheInspector()
     {
@@ -765,6 +807,7 @@ public sealed class ShellContractTests
         public int Disposals;
         public bool FailDispose;
         public bool FailReadAfterWrite;
+        public bool FailAfterWrite;
         public Exception? WriteFailure;
         public TaskCompletionSource? WriteRelease;
         public TaskCompletionSource? ReadRelease;
@@ -818,6 +861,11 @@ public sealed class ShellContractTests
             }
 
             await write();
+            if (FailAfterWrite)
+            {
+                throw new IOException("Injected response failure after committed metadata");
+            }
+
             if (FailReadAfterWrite)
             {
                 Memory.FailRead = true;
